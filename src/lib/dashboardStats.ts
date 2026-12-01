@@ -11,7 +11,7 @@ export interface DShipment {
   dispatch_mode: string | null
   status: string
   on_hold: boolean
-  shipment_lines: { id: string; asin: string; product_name: string; unit_qty: number; status: string; received_qty: number | null; received_at: string | null }[]
+  shipment_lines: { id: string; asin: string; product_name: string; unit_qty: number; status: string; received_qty: number | null; received_at: string | null; receive_short_qty?: number | null }[]
   dispatches: { id: string; dispatched_at: string; wm_approved_at: string | null; dispatch_lines: { line_id: string; units: number }[] }[]
 }
 export interface DInspection {
@@ -28,6 +28,7 @@ export interface DashboardData {
   insps: DInspection[]
 }
 
+import { pendingUnits } from './receiving'
 import type { DRange } from './dateRange'
 
 const t = (s: string | null | undefined) => (s ? new Date(s).getTime() : NaN)
@@ -104,7 +105,7 @@ export function computeDashboard(data: DashboardData, range: DRange, now = Date.
   const receiving = ships
     .filter((s) => s.status === 'Closed')
     .map((s) => {
-      const pending = sum(live(s).map((l) => Math.max(0, l.unit_qty - (l.received_qty ?? 0))))
+      const pending = sum(live(s).map(pendingUnits))
       const last = Math.max(0, ...s.dispatches.map((d) => t(d.dispatched_at)).filter((v) => !isNaN(v)))
       return { s, pending, ageDays: last ? Math.max(0, (now - last) / DAY) : 0 }
     })

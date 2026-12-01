@@ -13,7 +13,7 @@ import { DeadlineBadge } from '../components/DeadlineBadge'
 import { changeDeadline } from '../lib/deadline'
 import type { Shipment, ShipmentLine } from '../types/db'
 
-type Row = Shipment & { shipment_lines: Pick<ShipmentLine, 'product_name' | 'asin' | 'unit_qty' | 'box_qty' | 'status' | 'received_qty'>[] }
+type Row = Shipment & { shipment_lines: Pick<ShipmentLine, 'product_name' | 'asin' | 'unit_qty' | 'box_qty' | 'status' | 'received_qty' | 'receive_short_qty'>[] }
 type Kind = 'dropin' | 'other' | 'late' | 'hold' | 'done'
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -45,7 +45,7 @@ export function Calendar() {
       return fetchAll<Row>((a, b) =>
         supabase
           .from('shipments')
-          .select('*, shipment_lines(product_name, asin, unit_qty, box_qty, status, received_qty)')
+          .select('*, shipment_lines(*)')
           .not('dispatch_date', 'is', null)
           .order('created_at', { ascending: false })
           .order('id')
@@ -265,6 +265,7 @@ export function Calendar() {
                 const lines = s.shipment_lines.filter((l) => l.status !== 'Cancelled')
                 const units = lines.reduce((n, l) => n + l.unit_qty, 0)
                 const got = lines.reduce((n, l) => n + (l.received_qty ?? 0), 0)
+                const short = lines.reduce((n, l) => n + (l.receive_short_qty ?? 0), 0)
                 const sent = s.status === 'Closed' || s.status === 'Partially Dispatched'
                 return (
                   <li key={s.id}>
@@ -294,7 +295,7 @@ export function Calendar() {
                             <span className="block h-full rounded-full bg-ink" style={{ width: `${units ? Math.min(100, (got / units) * 100) : 0}%` }} />
                           </span>
                           <span className="tabular-nums text-muted shrink-0">
-                            {got.toLocaleString()} of {units.toLocaleString()} received
+                            {got.toLocaleString()} of {units.toLocaleString()} received{short > 0 && `, ${short.toLocaleString()} closed short`}
                           </span>
                         </div>
                       )}

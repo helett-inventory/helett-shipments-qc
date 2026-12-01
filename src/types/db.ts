@@ -83,6 +83,11 @@ export interface ShipmentLine {
   received_qty?: number | null
   received_at?: string | null
   received_by?: string | null
+  receive_short_qty?: number | null
+  receive_short_type?: 'Returned' | 'Rejected' | 'Cut short' | null
+  receive_short_reason?: string | null
+  receive_closed_by?: string | null
+  receive_closed_at?: string | null
 }
 
 export interface FnskuCheck {

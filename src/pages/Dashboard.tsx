@@ -46,7 +46,7 @@ export function Dashboard() {
           supabase
             .from('shipments')
             .select(
-              'id, fba_id, warehouse, created_at, dispatch_date, dispatch_mode, status, on_hold, shipment_lines(id, asin, product_name, unit_qty, status, received_qty, received_at), dispatches(id, dispatched_at, wm_approved_at, dispatch_lines(line_id, units))'
+              'id, fba_id, warehouse, created_at, dispatch_date, dispatch_mode, status, on_hold, shipment_lines(*), dispatches(id, dispatched_at, wm_approved_at, dispatch_lines(line_id, units))'
             )
             .order('created_at', { ascending: false })
             .order('id')

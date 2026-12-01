@@ -1,3 +1,4 @@
+import { pendingUnits } from '../lib/receiving'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isFinanceOnly, isViewOnly } from '../lib/roles'
@@ -119,7 +120,7 @@ function StatusIcons({
   hold: boolean
   labelsPending: boolean
   awaitingWm: boolean
-  lines: { unit_qty: number; received_qty?: number | null }[]
+  lines: { unit_qty: number; received_qty?: number | null; receive_short_qty?: number | null }[]
 }) {
   const holdChip = hold ? (
     <Tip label="On hold">
@@ -162,11 +163,12 @@ function StatusIcons({
 
   // 3. Amazon receiving, only once everything is dispatched and confirmed
   if (dispatched) {
-    const pending = lines.reduce((n, l) => n + Math.max(0, l.unit_qty - (l.received_qty ?? 0)), 0)
+    const pending = lines.reduce((n, l) => n + pendingUnits(l), 0)
+    const short = lines.reduce((n, l) => n + (l.receive_short_qty ?? 0), 0)
     slots.push(
       pending > 0
         ? { state: 'active', glyph: 'clock', label: `Receiving pending: ${pending} units` }
-        : { state: 'done', glyph: 'dbl', label: 'Received at Amazon' }
+        : { state: 'done', glyph: 'dbl', label: short > 0 ? `Receiving closed with ${short} short` : 'Received at Amazon' }
     )
   } else slots.push({ state: 'idle', glyph: 'clock', label: 'Receiving: after dispatch' })
 

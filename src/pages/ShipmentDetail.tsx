@@ -1,3 +1,4 @@
+import { SHORT_TYPES, pendingUnits, type ShortType } from '../lib/receiving'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
@@ -380,8 +381,25 @@ export function ShipmentDetail() {
                           {l.received_qty != null && ` · received ${l.received_qty}`}
                           {l.received_at && ` · updated ${fmtDate(l.received_at)}`}
                         </span>
+                        {l.receive_short_type && (
+                          <span className="block text-[13px] mt-0.5">
+                            {l.receive_short_type} {l.receive_short_qty}: {l.receive_short_reason}
+                            <span className="text-muted">
+                              {l.receive_closed_by && ` · ${l.receive_closed_by}`}
+                              {l.receive_closed_at && ` · ${fmtDate(l.receive_closed_at)}`}
+                            </span>
+                          </span>
+                        )}
                       </span>
-                      {l.unit_qty - (l.received_qty ?? 0) > 0 ? <Chip tone="new">Pending {l.unit_qty - (l.received_qty ?? 0)}</Chip> : <Chip tone="ok">All received</Chip>}
+                      {pendingUnits(l) > 0 ? (
+                        <Chip tone="new">Pending {pendingUnits(l)}</Chip>
+                      ) : l.receive_short_type ? (
+                        <Chip tone="gray">
+                          {l.receive_short_type} {l.receive_short_qty}
+                        </Chip>
+                      ) : (
+                        <Chip tone="ok">All received</Chip>
+                      )}
                     </li>
                   ))}
               </ul>
@@ -579,7 +597,10 @@ export function ShipmentDetail() {
           remark={b.receiving_remark ?? ''}
           onClose={close}
           onSave={async (changes, remark) => {
-            for (const c of changes) await rpc('set_received', { p_line: c.id, p_qty: c.qty })
+            for (const c of changes) {
+              if (c.qtyChanged) await rpc('set_received', { p_line: c.id, p_qty: c.qty })
+              if (c.close !== undefined) await rpc('close_receiving', { p_line: c.id, p_type: c.close?.type ?? null, p_reason: c.close?.reason ?? null })
+            }
             if (remark !== null) await rpc('set_receiving_remark', { p_ship: b.id, p_remark: remark })
           }}
         />
@@ -1039,6 +1060,8 @@ function IrnPanel({ value, editable, onSave }: { value: string; editable: boolea
 }
 
 // One spreadsheet cell: a tab or line break inside a value would push the rest into the wrong column or row, so flatten them.
+type ReceiveChange = { id: string; qty: number | null; qtyChanged: boolean; close?: { type: ShortType; reason: string } | null }
+
 // Units Amazon checked in, per SKU line. Leave a box empty while it is still pending.
 function ReceiveModal({
   lines,
@@ -1049,19 +1072,39 @@ function ReceiveModal({
   lines: ShipmentLine[]
   remark: string
   onClose: () => void
-  onSave: (changes: { id: string; qty: number | null }[], remark: string | null) => Promise<void>
+  onSave: (changes: ReceiveChange[], remark: string | null) => Promise<void>
 }) {
+  // SKUs being closed short: what happened to the missing units, and why.
+  const [closing, setClosing] = useState<Record<string, { type: ShortType; reason: string }>>(() =>
+    Object.fromEntries(lines.filter((l) => l.receive_short_type).map((l) => [l.id, { type: l.receive_short_type!, reason: l.receive_short_reason ?? '' }]))
+  )
+  const stopClosing = (id: string) =>
+    setClosing((c) => {
+      const next = { ...c }
+      delete next[id]
+      return next
+    })
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(lines.map((l) => [l.id, l.received_qty == null ? '' : String(l.received_qty)])))
   const [remark, setRemark] = useState(savedRemark)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   async function go() {
-    const changes: { id: string; qty: number | null }[] = []
+    const changes: ReceiveChange[] = []
     for (const l of lines) {
       const raw = vals[l.id].trim()
       const qty = raw === '' ? null : Number(raw)
       if (qty !== null && (!Number.isInteger(qty) || qty < 0)) return setError(`Enter a whole number for ${l.product_name}.`)
-      if (qty !== (l.received_qty ?? null)) changes.push({ id: l.id, qty })
+      const qtyChanged = qty !== (l.received_qty ?? null)
+      const c = closing[l.id]
+      // Nothing left to close once the full quantity is typed in.
+      const wanted = c && l.unit_qty - (qty ?? 0) > 0 ? { type: c.type, reason: c.reason.trim() } : null
+      if (wanted && !wanted.reason) return setError(`Add a remark for ${l.product_name} to close it.`)
+      let close: ReceiveChange['close']
+      if (wanted) {
+        const same = !qtyChanged && l.receive_short_type === wanted.type && (l.receive_short_reason ?? '') === wanted.reason && l.receive_short_qty === l.unit_qty - (qty ?? 0)
+        if (!same) close = wanted
+      } else if (l.receive_short_type && !qtyChanged) close = null // reopen (a changed quantity already clears it)
+      if (qtyChanged || close !== undefined) changes.push({ id: l.id, qty, qtyChanged, close })
     }
     const remarkChanged = remark.trim() !== savedRemark.trim()
     if (changes.length === 0 && !remarkChanged) return onClose()
@@ -1098,11 +1141,52 @@ function ReceiveModal({
               placeholder="Pending"
               onChange={(e) => setVals((v) => ({ ...v, [l.id]: e.target.value.replace(/[^0-9]/g, '') }))}
             />
-            <Btn tone="line" className="shrink-0" onClick={() => setVals((v) => ({ ...v, [l.id]: String(l.unit_qty) }))}>
+            <Btn
+              tone="line"
+              className="shrink-0"
+              onClick={() => {
+                setVals((v) => ({ ...v, [l.id]: String(l.unit_qty) }))
+                stopClosing(l.id)
+              }}
+            >
               Received all
             </Btn>
+            {!closing[l.id] && l.unit_qty - Number(vals[l.id] || 0) > 0 && (
+              <Btn tone="lineWarn" className="shrink-0" onClick={() => setClosing((c) => ({ ...c, [l.id]: { type: 'Returned', reason: '' } }))}>
+                Close short
+              </Btn>
+            )}
           </div>
           <span className="block text-[13px] text-muted mt-1">Ordered {l.unit_qty}</span>
+          {closing[l.id] && l.unit_qty - Number(vals[l.id] || 0) > 0 && (
+            <div className="mt-2 rounded-lg border border-line p-3 space-y-2">
+              <p className="text-sm font-medium">Close with {l.unit_qty - Number(vals[l.id] || 0)} not received</p>
+              <div className="flex flex-wrap gap-2" role="group" aria-label={`What happened to the missing units of ${l.product_name}`}>
+                {SHORT_TYPES.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    aria-pressed={closing[l.id].type === t}
+                    onClick={() => setClosing((c) => ({ ...c, [l.id]: { ...c[l.id], type: t } }))}
+                    className={`min-h-[40px] px-3 rounded-full text-sm font-medium ${closing[l.id].type === t ? 'bg-ink text-white' : 'bg-[#eceef1] hover:bg-[#e1e4e8]'}`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <input
+                className={inputCls}
+                maxLength={500}
+                aria-label={`Remark for ${l.product_name}`}
+                placeholder="Remark (required), e.g. labeling issue, returned to FC"
+                value={closing[l.id].reason}
+                onChange={(e) => setClosing((c) => ({ ...c, [l.id]: { ...c[l.id], reason: e.target.value } }))}
+              />
+              <button type="button" className="text-sm underline text-muted" onClick={() => stopClosing(l.id)}>
+                Keep it pending
+              </button>
+            </div>
+          )}
         </div>
       ))}
       <Field label="Remark (optional)">

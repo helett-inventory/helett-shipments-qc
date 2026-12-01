@@ -1,3 +1,4 @@
+import { pendingUnits } from '../lib/receiving'
 import { useMemo } from 'react'
 import { useAuth } from '../auth/AuthProvider'
 import { useLive } from './useLive'
@@ -23,7 +24,7 @@ type Ship = {
   irn: string | null
   dispatches: { wm_approved_at: string | null }[]
   box_label_checks: { scanned: string | null }[]
-  shipment_lines: { status: string; product_name: string; unit_qty: number; received_qty: number | null }[]
+  shipment_lines: { status: string; product_name: string; unit_qty: number; received_qty: number | null; receive_short_qty?: number | null }[]
 }
 type Insp = {
   id: string
@@ -67,7 +68,7 @@ export function useNeeds() {
         fetchAll<Ship>((a, b) =>
           supabase
             .from('shipments')
-            .select('*, dispatches(wm_approved_at), box_label_checks(scanned), shipment_lines(status, product_name, unit_qty, received_qty)')
+            .select('*, dispatches(wm_approved_at), box_label_checks(scanned), shipment_lines(*)')
             .neq('status', 'Cancelled')
             .order('id')
             .range(a, b)
@@ -112,7 +113,7 @@ export function useNeeds() {
         if (labels) ships.push({ ...base, key: `l${s.id}`, kind: 'labels' })
         else if (ready && !s.dispatches.some((d) => !d.wm_approved_at)) ships.push({ ...base, key: `d${s.id}`, kind: 'dispatch' })
         if (s.status === 'Closed') {
-          const pending = live.reduce((n, l) => n + Math.max(0, l.unit_qty - (l.received_qty ?? 0)), 0)
+          const pending = live.reduce((n, l) => n + pendingUnits(l), 0)
           if (pending > 0) ships.push({ ...base, key: `r${s.id}`, kind: 'receive', note: `${pending} units not received` })
         }
       }
