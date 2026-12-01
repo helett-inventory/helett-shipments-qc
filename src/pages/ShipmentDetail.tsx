@@ -1153,7 +1153,7 @@ function ReceiveModal({
             </Btn>
             {!closing[l.id] && l.unit_qty - Number(vals[l.id] || 0) > 0 && (
               <Btn tone="lineWarn" className="shrink-0" onClick={() => setClosing((c) => ({ ...c, [l.id]: { type: 'Returned', reason: '' } }))}>
-                Close short
+                Close case
               </Btn>
             )}
           </div>
