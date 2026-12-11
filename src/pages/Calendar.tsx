@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isFinanceOnly, isViewOnly } from '../lib/roles'
 import { useAuth } from '../auth/AuthProvider'
@@ -82,7 +82,7 @@ export function Calendar() {
   const cells = useMemo(() => {
     const first = new Date(view.y, view.m, 1)
     const lead = (first.getDay() + 6) % 7
-    const total = 42 // always six weeks, so the calendar is the same size in every month
+    const total = Math.ceil((lead + new Date(view.y, view.m + 1, 0).getDate()) / 7) * 7 // only the weeks this month needs
     return Array.from({ length: total }, (_, i) => {
       const d = new Date(view.y, view.m, 1 - lead + i)
       return { key: iso(d.getFullYear(), d.getMonth(), d.getDate()), day: d.getDate(), inMonth: d.getMonth() === view.m }
@@ -117,6 +117,17 @@ export function Calendar() {
     // stacked layout: bring the day's list into view
     if (window.matchMedia('(max-width: 1023px)').matches) setTimeout(() => panel.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60)
   }
+  // How many shipment chips fit in a day box at its current height.
+  const [monthGrid, setMonthGrid] = useState<HTMLDivElement | null>(null)
+  const [chips, setChips] = useState(2)
+  const weeks = cells.length / 7
+  useEffect(() => {
+    if (!monthGrid) return
+    // 55px = padding, date circle and the "+N more" line; each chip takes 21px
+    const ro = new ResizeObserver(([e]) => setChips(Math.max(1, Math.min(3, Math.floor((e.contentRect.height / weeks - 55) / 21)))))
+    ro.observe(monthGrid)
+    return () => ro.disconnect()
+  }, [monthGrid, weeks])
   const dayRows = picked ? (byDay.get(picked) ?? []) : []
   const dayUnits = dayRows.reduce((n, s) => n + s.shipment_lines.filter((l) => l.status !== 'Cancelled').reduce((u, l) => u + l.unit_qty, 0), 0)
   const dayBoxes = dayRows.reduce((n, s) => n + s.box_qty_total, 0)
@@ -125,7 +136,7 @@ export function Calendar() {
   const navBtn = 'w-9 h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 active:scale-95 transition'
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-[1760px] px-4 py-5 lg:px-6 lg:pt-8 lg:pb-4 lg:min-h-[calc(100vh-2.5rem)] lg:flex lg:flex-col">
+    <div className="mx-auto w-full min-w-0 max-w-[1760px] px-4 py-5 lg:px-6 lg:pt-6 lg:pb-0 lg:h-[calc(100vh-2.5rem)] lg:flex lg:flex-col">
       <StickyHead wide>
       <PageTitle
         title="Calendar"
@@ -145,8 +156,8 @@ export function Calendar() {
       {loading && !data && <Loading />}
 
       {data && (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto] gap-5 items-start lg:items-stretch lg:flex-1">
-          <section aria-label="Month" className="bg-surface shadow-card rounded-xl overflow-hidden min-w-0 lg:flex lg:flex-col">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[minmax(0,1fr)] gap-5 items-start lg:items-stretch lg:flex-1 lg:min-h-[470px]">
+          <section aria-label="Month" className="bg-surface shadow-card rounded-xl overflow-hidden min-w-0 lg:flex lg:flex-col lg:min-h-0">
             <div className="flex items-center gap-3 px-4 py-2.5 bg-ink text-white">
               <div className="flex-1 min-w-0">
                 <h2 className="text-lg font-semibold tracking-tight leading-tight">
@@ -179,7 +190,7 @@ export function Calendar() {
               ))}
             </div>
 
-            <div key={`${view.y}-${view.m}`} className="grid grid-cols-7 lg:grid-rows-[repeat(6,minmax(96px,1fr))] lg:flex-1 swap-in [&>button:nth-child(7n)]:border-r-0 [&>button:nth-last-child(-n+7)]:border-b-0">
+            <div key={`${view.y}-${view.m}`} ref={setMonthGrid} style={{ ['--weeks' as string]: weeks }} className="grid grid-cols-7 lg:[grid-template-rows:repeat(var(--weeks),minmax(0,1fr))] lg:flex-1 lg:min-h-0 swap-in [&>button:nth-child(7n)]:border-r-0 [&>button:nth-last-child(-n+7)]:border-b-0">
               {cells.map((c) => {
                 const rows = byDay.get(c.key) ?? []
                 const isToday = c.key === today
@@ -191,7 +202,7 @@ export function Calendar() {
                     onClick={() => pick(c.key)}
                     aria-label={`${fmtDayLong(c.key)}, ${rows.length} shipment${rows.length === 1 ? '' : 's'}`}
                     aria-pressed={isPicked}
-                    className={`relative min-h-[64px] lg:min-h-[96px] lg:overflow-hidden p-1.5 border-b border-r border-line text-left flex flex-col items-center lg:items-stretch gap-1 transition-colors ${
+                    className={`relative min-h-[64px] lg:min-h-0 lg:overflow-hidden p-1.5 border-b border-r border-line text-left flex flex-col items-center lg:items-stretch gap-1 transition-colors ${
                       isPicked ? 'bg-[#eef0f2]' : 'hover:bg-canvas'
                     } ${c.inMonth ? '' : '[&_.dot]:!bg-[#c3c8d0] [&_.dot]:!ring-0'}`}
                   >
@@ -209,20 +220,15 @@ export function Calendar() {
                       ))}
                     </span>
                     {rows.length > 4 && <span className="text-[10px] text-muted leading-none xl:hidden">+{rows.length - 4}</span>}
-                    {/* wide screens: a small chip per shipment; the third only when the window is tall enough */}
+                    {/* wide screens: a small chip per shipment, as many as the box has room for */}
                     <span className="hidden xl:flex flex-col gap-1 min-w-0">
-                      {rows.slice(0, 3).map((s, i) => (
-                        <span key={s.id} className={`${i === 2 ? 'hidden [@media(min-height:860px)]:flex' : 'flex'} items-center gap-1.5 rounded-md bg-[#f0f1f3] px-1.5 py-[3px] text-[11px] leading-none min-w-0`}>
+                      {rows.slice(0, chips).map((s) => (
+                        <span key={s.id} className="flex items-center gap-1.5 rounded-md bg-[#f0f1f3] px-1.5 py-[3px] text-[11px] leading-none min-w-0">
                           <Dot kind={kindOf(s)} />
                           <span className="truncate font-mono">{s.fba_id}</span>
                         </span>
                       ))}
-                      {rows.length > 2 && (
-                        <span className="text-[11px] text-muted px-1 leading-none">
-                          <span className="[@media(min-height:860px)]:hidden">+{rows.length - 2} more</span>
-                          {rows.length > 3 && <span className="hidden [@media(min-height:860px)]:inline">+{rows.length - 3} more</span>}
-                        </span>
-                      )}
+                      {rows.length > chips && <span className="text-[11px] text-muted px-1 leading-none">+{rows.length - chips} more</span>}
                     </span>
                   </button>
                 )

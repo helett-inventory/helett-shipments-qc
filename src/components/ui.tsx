@@ -298,8 +298,22 @@ export function Panel({
 
 // Back link + title stay pinned under the mobile top bar (and at the very top on desktop) while the page scrolls.
 export function StickyHead({ wide, children }: { wide?: boolean; children: React.ReactNode }) {
+  // Publishes its height as --sticky-head, so other pinned things can sit just below it.
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement.style
+    const ro = new ResizeObserver(() => root.setProperty('--sticky-head', `${el.offsetHeight}px`))
+    ro.observe(el)
+    return () => {
+      ro.disconnect()
+      root.removeProperty('--sticky-head')
+    }
+  }, [])
   return (
     <div
+      ref={ref}
       className={`sticky top-14 lg:top-0 z-20 bg-canvas -mx-4 px-4 pt-3 -mt-3 pb-1 print:static ${
         wide ? 'lg:-mx-6 lg:px-6' : 'lg:-mx-8 lg:px-8'
       } [&_.page-title]:!mb-3`}

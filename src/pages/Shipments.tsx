@@ -10,6 +10,8 @@ import { changeDeadline, withinWatch } from '../lib/deadline'
 import { DeadlineBadge } from '../components/DeadlineBadge'
 import { NeedsStrip } from '../components/NeedsStrip'
 import { useNeeds } from '../hooks/useNeeds'
+import { SkuPicker, SkuTable, skuOptions } from '../components/SkuView'
+import { SORTS, compareBy, type SortId } from '../lib/shipmentSort'
 import { addDaysISO, fmtDate, fmtDateTime, fmtDayLong, todayISO } from '../lib/format'
 import { G, Glyph, INK, BLUE, TEAL, AMBER, YELLOW, GREEN, DEEP_GREEN, RED, GREY } from '../components/statusIcons'
 import { Chip, ModePill, Tip, Empty, ErrorBox, HoldStamp, ListHead, Loading, Page, StatusStamp } from '../components/ui'
@@ -219,6 +221,11 @@ export function Shipments() {
   const [filter, setFilter] = useState<Filter>('all')
   const [query, setQuery] = useState('')
 
+  const [skus, setSkus] = useState<string[]>([])
+  const [sort, setSort] = useState<SortId>('default')
+  const bySku = skus.length > 0
+  const options = useMemo(() => skuOptions(data ?? []), [data])
+
   const today = todayISO()
   const tomorrow = addDaysISO(1)
 
@@ -228,17 +235,24 @@ export function Shipments() {
     return out
   }, [data, today, tomorrow])
 
-  const groups = useMemo(() => {
+  // The tab and the search apply to both the usual list and the SKU view.
+  const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    const rows = (data ?? [])
+    return (data ?? [])
       .filter((s) => matches(s, filter, today, tomorrow))
       .filter(
         (s) =>
           !q ||
           [s.fba_id, s.warehouse, ...s.shipment_lines.map((l) => l.product_name)].some((v) => v.toLowerCase().includes(q))
       )
-    return buildGroups(rows, today, tomorrow, filter)
   }, [data, filter, query, today, tomorrow])
+  const groups = useMemo<Group[]>(() => {
+    if (sort === 'default') return buildGroups(visible, today, tomorrow, filter)
+    // Any other order is one flat list, so the day groups do not get in its way.
+    const key = (s: Row) => ({ ...s, units: s.shipment_lines.filter((l) => l.status !== 'Cancelled').reduce((n, l) => n + l.unit_qty, 0) })
+    const rows = [...visible].sort((a, b) => compareBy(sort, key(a), key(b)))
+    return rows.length ? [{ key: 'sorted', title: 'Sorted', note: SORTS.find((o) => o.id === sort)!.label, rows }] : []
+  }, [visible, today, tomorrow, filter, sort])
 
   const needDecision = useMemo(() => (data ?? []).filter((s) => withinWatch(changeDeadline(s))).length, [data])
 
@@ -266,7 +280,7 @@ export function Shipments() {
         }
         filter={filterProps}
         columns={
-          groups.length > 0 && (
+          !bySku && groups.length > 0 && (
           <div className="hidden lg:grid grid-cols-[152px_1fr] pt-1 pb-2 text-[13px] text-muted font-medium">
             <span />
             <div className={`grid ${COLS} gap-x-4 px-5`}>
@@ -296,9 +310,25 @@ export function Shipments() {
       )}
       {error && <ErrorBox message={error} />}
       {loading && !data && <Loading />}
-      {data && groups.length === 0 && <Empty>No shipments match.</Empty>}
+      {data && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <SkuPicker options={options} picked={skus} onChange={setSkus} />
+          <label className="flex items-center gap-2 text-sm text-muted">
+            Sort by
+            <select className="min-h-[44px] rounded-lg bg-surface shadow-card px-3 font-medium text-ink" value={sort} onChange={(e) => setSort(e.target.value as SortId)}>
+              {SORTS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {bySku && o.id === 'default' ? 'Default' : o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {data && bySku && <SkuTable shipments={visible} picked={skus} viewOnly={fin} sort={sort} />}
+      {data && !bySku && groups.length === 0 && <Empty>No shipments match.</Empty>}
 
-      {groups.length > 0 && (
+      {!bySku && groups.length > 0 && (
         <div>
 
           <div key={filter} className="space-y-4 swap-in">
@@ -308,12 +338,14 @@ export function Shipments() {
             const isToday = g.key === today
             const count = `${g.rows.length} shipment${g.rows.length > 1 ? 's' : ''}`
             return (
-            <section key={g.key} aria-label={g.title} className="bg-surface shadow-card rounded-xl overflow-hidden lg:grid lg:grid-cols-[152px_1fr]">
+            <section key={g.key} aria-label={g.title} className="bg-surface shadow-card rounded-xl overflow-clip lg:grid lg:grid-cols-[152px_1fr]">
+              {/* the date stays in view while its shipments scroll past: the whole bar on phones, the text inside the column on desktop */}
               <div
-                className={`px-4 lg:px-5 py-3 lg:py-5 flex items-baseline justify-between lg:block ${
+                className={`max-lg:sticky max-lg:top-[calc(3.5rem+var(--sticky-head,0px))] max-lg:z-10 ${
                   isToday ? 'bg-ink text-white' : 'bg-[#eef0f2]'
                 }`}
               >
+              <div className="px-4 lg:px-5 py-3 lg:py-5 flex items-baseline justify-between lg:block lg:sticky lg:top-[var(--sticky-head,0px)]">
                 {isDay ? (
                   <div className="flex items-baseline gap-2.5 lg:block">
                     <div className="text-2xl lg:text-[40px] font-semibold leading-none tracking-tight">{dd}</div>
@@ -331,6 +363,7 @@ export function Shipments() {
                   </div>
                 )}
                 <span className={`text-[13px] lg:block lg:mt-3 ${isToday ? 'text-white/75' : 'text-muted'}`}>{count}</span>
+              </div>
               </div>
               <ul className="divide-y divide-line min-w-0">
                 {g.rows.map((s) => {
