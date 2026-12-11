@@ -131,7 +131,6 @@ export function Calendar() {
   const dayRows = picked ? (byDay.get(picked) ?? []) : []
   const dayUnits = dayRows.reduce((n, s) => n + s.shipment_lines.filter((l) => l.status !== 'Cancelled').reduce((u, l) => u + l.unit_qty, 0), 0)
   const dayBoxes = dayRows.reduce((n, s) => n + s.box_qty_total, 0)
-  const dropIns = dayRows.filter((s) => s.dispatch_mode === 'Drop In')
   const canCopyInvoice = profile?.role === 'inventory' || profile?.role === 'wm' || !!profile?.is_admin || isFinanceOnly(profile)
   const navBtn = 'w-9 h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 active:scale-95 transition'
 
@@ -259,9 +258,9 @@ export function Calendar() {
                 </p>
               )}
               </div>
-              {canCopyInvoice && dropIns.length > 0 && (
+              {canCopyInvoice && dayRows.length > 0 && (
                 <div className="shrink-0">
-                  <CopyInvoiceData key={picked} shipments={dropIns} label="Copy" />
+                  <CopyInvoiceData key={picked} shipments={dayRows} label="Copy" />
                 </div>
               )}
             </div>
