@@ -42,7 +42,14 @@ export function SkuPicker({ options, picked, onChange }: { options: SkuOption[];
 
   const label = picked.length === 0 ? 'All shipments' : picked.length === 1 ? (options.find((o) => o.asin === picked[0])?.name ?? '1 SKU') : `${picked.length} SKUs`
   const toggle = (asin: string) => onChange(picked.includes(asin) ? picked.filter((a) => a !== asin) : [...picked, asin])
-  const row = 'flex items-center gap-3 px-3 min-h-[44px] cursor-pointer hover:bg-canvas text-sm'
+  // Clicking a name shows just that one and closes the list; ticking a box adds or removes it and keeps the list open.
+  const only = (asins: string[]) => {
+    onChange(asins)
+    setOpen(false)
+  }
+  const row = 'flex items-stretch hover:bg-canvas text-sm'
+  const tick = 'flex items-center justify-center w-11 shrink-0 cursor-pointer'
+  const name = 'flex-1 min-w-0 min-h-[44px] pr-3 py-1.5 text-left break-words'
 
   return (
     <div ref={box} className="relative min-w-0">
@@ -65,16 +72,24 @@ export function SkuPicker({ options, picked, onChange }: { options: SkuOption[];
           <div className="sticky top-0 bg-surface p-2 border-b border-line">
             <input type="search" autoFocus className={inputCls} placeholder="Search SKU or ASIN" aria-label="Search SKU or ASIN" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
-          <label className={`${row} font-semibold border-b border-line`}>
-            <input type="checkbox" className="w-4 h-4 accent-black" checked={picked.length === 0} onChange={() => onChange([])} />
-            All shipments
-          </label>
+          <div className={`${row} font-semibold border-b border-line`}>
+            <label className={tick}>
+              <input type="checkbox" aria-label="All shipments" className="w-4 h-4 accent-black" checked={picked.length === 0} onChange={() => onChange([])} />
+            </label>
+            <button type="button" className={`${name} font-semibold`} onClick={() => only([])}>
+              All shipments
+            </button>
+          </div>
           {shown.length === 0 && <p className="px-3 py-3 text-sm text-muted">No SKU matches.</p>}
           {shown.map((o) => (
-            <label key={o.asin} className={row}>
-              <input type="checkbox" className="w-4 h-4 shrink-0 accent-black" checked={picked.includes(o.asin)} onChange={() => toggle(o.asin)} />
-              <span className="min-w-0 break-words py-1.5">{o.name}</span>
-            </label>
+            <div key={o.asin} className={row}>
+              <label className={tick}>
+                <input type="checkbox" aria-label={`Add ${o.name}`} className="w-4 h-4 accent-black" checked={picked.includes(o.asin)} onChange={() => toggle(o.asin)} />
+              </label>
+              <button type="button" className={name} onClick={() => only([o.asin])}>
+                {o.name}
+              </button>
+            </div>
           ))}
         </div>
       )}
