@@ -1,3 +1,4 @@
+import { usePageState } from '../lib/pageState'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { isFinanceOnly, isViewOnly } from '../lib/roles'
@@ -58,8 +59,8 @@ export function Calendar() {
 
   const today = todayISO()
   const [ty, tm] = today.split('-').map(Number)
-  const [view, setView] = useState({ y: ty, m: tm - 1 })
-  const [picked, setPicked] = useState<string | null>(today)
+  const [view, setView] = usePageState('calendar.view', { y: ty, m: tm - 1 })
+  const [picked, setPicked] = usePageState<string | null>('calendar.picked', today)
 
   const kindOf = (s: Row): Kind => {
     if (s.status === 'Closed') return 'done'

@@ -1,3 +1,5 @@
+import { clearPageState } from './pageState'
+
 // Local cache for everything the app reads.
 //
 //  - A page shows cached data at once and only asks the database again when the
@@ -110,6 +112,7 @@ export function invalidateAll() {
 }
 
 export function clearCache() {
+  clearPageState()
   store.clear()
   lookups.clear()
   inflight.clear()

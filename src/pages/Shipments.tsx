@@ -1,3 +1,4 @@
+import { usePageState } from '../lib/pageState'
 import { pendingUnits } from '../lib/receiving'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -218,11 +219,11 @@ export function Shipments() {
   const isFinance = isFinanceOnly(profile)
   const showDeadlines = !(profile?.role === 'qc' && !profile.is_admin) && !fin // QC and Finance do not manage Amazon deadlines
   const filters = (showDeadlines ? FILTERS : FILTERS.filter((f) => f.id !== 'deadline')).filter((f) => !(fin && f.id === 'ready'))
-  const [filter, setFilter] = useState<Filter>('all')
-  const [query, setQuery] = useState('')
+  const [filter, setFilter] = usePageState<Filter>('shipments.filter', 'all')
+  const [query, setQuery] = usePageState('shipments.query', '')
 
-  const [skus, setSkus] = useState<string[]>([])
-  const [sort, setSort] = useState<SortId>('default')
+  const [skus, setSkus] = usePageState<string[]>('shipments.skus', [])
+  const [sort, setSort] = usePageState<SortId>('shipments.sort', 'default')
   const bySku = skus.length > 0
   const options = useMemo(() => skuOptions(data ?? []), [data])
 

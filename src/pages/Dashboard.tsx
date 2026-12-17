@@ -1,3 +1,4 @@
+import { usePageState } from '../lib/pageState'
 import { useMemo, useState } from 'react'
 import { useLive } from '../hooks/useLive'
 import { fetchAll, supabase } from '../lib/supabase'
@@ -61,7 +62,7 @@ export function Dashboard() {
     ['shipments', 'shipment_lines', 'dispatches', 'inspections'],
     'dashboard'
   )
-  const [range, setRange] = useState<DRange>(() => preset('30'))
+  const [range, setRange] = usePageState<DRange>('dashboard.range', () => preset('30'))
   const d = useMemo(() => (data ? computeDashboard(data, range) : null), [data, range])
   const rl = range.label
 

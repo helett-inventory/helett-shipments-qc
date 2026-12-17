@@ -1,3 +1,4 @@
+import { usePageState } from '../lib/pageState'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLive } from '../hooks/useLive'
@@ -73,8 +74,8 @@ export function QCList() {
     ['inspections', 'shipment_lines', 'shipments'],
     'qc-list'
   )
-  const [tab, setTab] = useState<Inspection['status']>('Open')
-  const [query, setQuery] = useState('')
+  const [tab, setTab] = usePageState<Inspection['status']>('qc.tab', 'Open')
+  const [query, setQuery] = usePageState('qc.query', '')
 
   const live = useMemo(() => (data ?? []).filter((r) => r.shipment_lines.status !== 'Cancelled'), [data])
   const rows = useMemo(() => {
