@@ -7,6 +7,7 @@ export const TRANSPORTS = ['Own vehicle', 'Other'] as const
 // Amazon fulfilment centres (FC). Name only, without the state suffix.
 export const FULFILMENT_CENTRES = [
   'AMD2',
+  'ATX1',
   'BLR4',
   'BLR5',
   'BLR7',
@@ -30,6 +31,7 @@ export const FULFILMENT_CENTRES = [
   'ISK3',
   'JPX1',
   'JPX2',
+  'LDX1',
   'LKO1',
   'MAA4',
   'NAX1',
