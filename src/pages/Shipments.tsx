@@ -9,8 +9,6 @@ import { fetchAll, supabase } from '../lib/supabase'
 import { needsAppointment, needsBoxLabels } from '../data/options'
 import { changeDeadline, withinWatch } from '../lib/deadline'
 import { DeadlineBadge } from '../components/DeadlineBadge'
-import { NeedsStrip } from '../components/NeedsStrip'
-import { useNeeds } from '../hooks/useNeeds'
 import { SkuPicker, SkuTable, skuOptions } from '../components/SkuView'
 import { SORTS, compareBy, type SortId } from '../lib/shipmentSort'
 import { addDaysISO, fmtDate, fmtDateTime, fmtDayLong, todayISO } from '../lib/format'
@@ -200,7 +198,6 @@ const COLS = 'lg:grid-cols-[108px_112px_140px_88px_minmax(0,1fr)_190px_110px]'
 
 export function Shipments() {
   const { profile } = useAuth()
-  const needs = useNeeds()
   const { data, error, loading } = useLive<Row[]>(
     async () => {
       return fetchAll<Row>((a, b) =>
@@ -297,7 +294,6 @@ export function Shipments() {
       )
         }
       />
-      <NeedsStrip items={needs.ships} />
 
       {(profile?.role === 'inventory' || !!profile?.is_admin) && needDecision > 0 && filter !== 'deadline' && (
         <div role="alert" className="mb-4 rounded-lg bg-[#fdeedb] px-4 py-3 flex items-center justify-between gap-3 flex-wrap">

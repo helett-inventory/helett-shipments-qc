@@ -2,8 +2,6 @@ import { usePageState } from '../lib/pageState'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLive } from '../hooks/useLive'
-import { useNeeds } from '../hooks/useNeeds'
-import { NeedsStrip } from '../components/NeedsStrip'
 import { fetchAll, supabase } from '../lib/supabase'
 import { ModePill, Tip, Empty, ErrorBox, ListHead, Loading, Page } from '../components/ui'
 import { Glyph, INK, RED } from '../components/statusIcons'
@@ -58,7 +56,6 @@ function CaseStatus({ status, hold, recheck }: { status: string; hold: boolean; 
 }
 
 export function QCList() {
-  const needs = useNeeds()
   const { data, error, loading } = useLive<Row[]>(
     async () => {
       return fetchAll<Row>((a, b) =>
@@ -111,7 +108,6 @@ export function QCList() {
         }
         filter={filterProps}
       />
-      <NeedsStrip items={needs.qc} />
 
       {error && <ErrorBox message={error} />}
       {loading && !data && <Loading />}

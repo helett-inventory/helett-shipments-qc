@@ -6,9 +6,10 @@ import { startRealtime } from '../lib/realtime'
 import { useNeeds } from '../hooks/useNeeds'
 import { useScrollMemory } from '../hooks/useScrollMemory'
 import { holdWho } from '../lib/format'
-import { NavCount } from './NeedsStrip'
+import { NavCount, NotificationBell } from './NeedsStrip'
 import { Tip } from './ui'
-import { MobileSearchButton, SearchOverlay, SearchTrigger } from './GlobalSearch'
+import { MobileSearchButton, SearchOverlay } from './GlobalSearch'
+import { OPEN_SEARCH } from './HeaderTools'
 import { canSeeDashboard, isViewOnly } from '../lib/roles'
 import type { Shipment } from '../types/db'
 
@@ -143,9 +144,15 @@ export function AppShell() {
         setSearchOpen(true)
       }
     }
+    const onOpen = () => setSearchOpen(true)
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    window.addEventListener(OPEN_SEARCH, onOpen)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener(OPEN_SEARCH, onOpen)
+    }
   }, [])
+  const bellItems = [...needs.ships, ...needs.qc]
   const countFor = (to: string) => (to === '/shipments' ? needs.ships.length : to === '/qc' ? needs.qc.length : 0)
 
   return (
@@ -171,10 +178,6 @@ export function AppShell() {
             </button>
           </Tip>
           {!slim && <span className="font-semibold text-lg tracking-tight">Helett</span>}
-        </div>
-
-        <div className="px-3 pb-3 no-print">
-          <SearchTrigger slim={slim} onOpen={() => setSearchOpen(true)} />
         </div>
 
         <nav className="px-3 space-y-1.5" aria-label="Sections">
@@ -241,6 +244,7 @@ export function AppShell() {
         <div className="px-4 h-14 flex items-center justify-between">
           <span className="font-semibold tracking-tight">Helett</span>
           <div className="flex items-center gap-1" ref={menuRef}>
+            <NotificationBell items={bellItems} mobile />
             <MobileSearchButton onOpen={() => setSearchOpen(true)} />
             <span className="text-sm text-muted truncate max-w-[110px]">{profile?.name.split(' ')[0]}</span>
             <button

@@ -26,7 +26,7 @@ export function SearchTrigger({ slim, onOpen }: { slim: boolean; onOpen: () => v
       type="button"
       onClick={onOpen}
       aria-label="Search shipments"
-      className="w-full h-11 pl-4 pr-3 rounded-full bg-canvas hover:bg-[#eceef1] text-muted text-[15px] flex items-center gap-3 whitespace-nowrap"
+      className="w-full h-11 pl-4 pr-3 rounded-full bg-surface shadow-card hover:bg-[#f0f1f3] text-muted text-[15px] flex items-center gap-3 whitespace-nowrap"
     >
       <SearchIcon />
       <span>Search shipments</span>

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { signedUrl } from '../lib/signatures'
+import { HeaderTools } from './HeaderTools'
 
 /* ------------------------------------------------------------ buttons */
 
@@ -175,7 +176,10 @@ export function PageTitle({
         <h1 className={`text-2xl lg:text-[28px] ${plain ? 'font-normal' : 'font-semibold'} tracking-tight leading-tight break-words`}>{title}</h1>
         {sub && <div className="text-sm text-muted mt-1">{sub}</div>}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      <div className="shrink-0 flex items-center gap-2">
+        <HeaderTools />
+        {action}
+      </div>
     </div>
   )
 }
@@ -252,10 +256,9 @@ export function ListHead({
     <>
       <StickyHead wide>
         <PageTitle title={title} action={action} />
-        <FilterBar f={filter} className="hidden lg:flex" />
+        <FilterBar f={filter} className="flex" />
         {columns}
       </StickyHead>
-      <FilterBar f={filter} className="flex lg:hidden pt-3" />
     </>
   )
 }

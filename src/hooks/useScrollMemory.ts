@@ -55,7 +55,7 @@ export function useScrollMemory() {
   // on every page change: top for a new page, the saved spot for one seen before
   useLayoutEffect(() => {
     keyRef.current = key
-    const target = positions[key] ?? 0
+    const target = pathname === '/shipments/new' ? 0 : (positions[key] ?? 0) // a blank form always opens at the top
     if (target <= 0) {
       window.scrollTo(0, 0)
       return

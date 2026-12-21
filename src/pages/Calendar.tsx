@@ -4,8 +4,6 @@ import { Link } from 'react-router-dom'
 import { isFinanceOnly, isCeo, isViewOnly } from '../lib/roles'
 import { useAuth } from '../auth/AuthProvider'
 import { useLive } from '../hooks/useLive'
-import { useNeeds } from '../hooks/useNeeds'
-import { NeedsStrip } from '../components/NeedsStrip'
 import { fetchAll, supabase } from '../lib/supabase'
 import { fmtDate, fmtDayLong, todayISO } from '../lib/format'
 import { ErrorBox, HoldStamp, Loading, ModePill, PageTitle, StatusStamp, StickyHead } from '../components/ui'
@@ -40,7 +38,6 @@ function Dot({ kind }: { kind: Kind }) {
 export function Calendar() {
   const { profile } = useAuth()
   const fin = isViewOnly(profile)
-  const needs = useNeeds()
   const { data, error, loading } = useLive<Row[]>(
     async () => {
       return fetchAll<Row>((a, b) =>
@@ -151,7 +148,6 @@ export function Calendar() {
         }
       />
       </StickyHead>
-      <NeedsStrip items={needs.ships} />
       {error && <ErrorBox message={error} />}
       {loading && !data && <Loading />}
 
@@ -259,11 +255,21 @@ export function Calendar() {
                 </p>
               )}
               </div>
-              {canCopyInvoice && dayRows.length > 0 && (
-                <div className="shrink-0">
-                  <CopyInvoiceData key={picked} shipments={dayRows} label="Copy" />
-                </div>
-              )}
+              <div className="shrink-0 flex items-center gap-1.5">
+                {picked && (profile?.role === 'inventory' || !!profile?.is_admin) && (
+                  <Link
+                    to={`/shipments/new?date=${picked}`}
+                    aria-label={`Add shipment to ${fmtDate(picked)}`}
+                    className="h-9 px-3 rounded-full bg-ink text-white text-sm font-medium flex items-center gap-1.5 whitespace-nowrap hover:bg-ink/90"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                      <path d="M12 5v14M5 12h14" />
+                    </svg>
+                    Add
+                  </Link>
+                )}
+                {canCopyInvoice && dayRows.length > 0 && <CopyInvoiceData key={picked} shipments={dayRows} label="Copy" />}
+              </div>
             </div>
             {picked && dayRows.length === 0 && <p className="px-4 py-8 text-sm text-muted text-center">No shipments on this day.</p>}
             <ul key={picked ?? ''} className="divide-y divide-line swap-in lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
@@ -310,16 +316,6 @@ export function Calendar() {
                 )
               })}
             </ul>
-            {picked && (profile?.role === 'inventory' || !!profile?.is_admin) && (
-              <div className="p-3 border-t border-line shrink-0">
-                <Link
-                  to={`/shipments/new?date=${picked}`}
-                  className="min-h-[44px] w-full rounded-lg bg-[#f0f1f3] hover:bg-[#e6e8eb] font-medium flex items-center justify-center transition-colors"
-                >
-                  Add shipment to {fmtDate(picked)}
-                </Link>
-              </div>
-            )}
             </div>
           </aside>
         </div>

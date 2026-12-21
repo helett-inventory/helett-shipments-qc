@@ -1,16 +1,8 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { fmtDate, todayISO } from '../lib/format'
 import { NEED_LABEL, type Need, type NeedKind } from '../hooks/useNeeds'
-
-const KEY = 'helett.needs.open'
-const readOpen = () => {
-  try {
-    return localStorage.getItem(KEY) === '1'
-  } catch {
-    return false
-  }
-}
 
 // Most pressing first.
 const ORDER: NeedKind[] = ['invoice', 'hold', 'approve', 'labels', 'dispatch', 'recheck', 'qc', 'review', 'receive']
@@ -32,16 +24,8 @@ function isUrgent(kind: NeedKind, n: number) {
   return false
 }
 
-function summary(items: Need[]) {
-  const by = new Map<NeedKind, number>()
-  for (const n of items) by.set(n.kind, (by.get(n.kind) ?? 0) + 1)
-  return ORDER.filter((k) => by.has(k))
-    .map((k) => `${by.get(k)} ${NEED_LABEL[k].toLowerCase()}`)
-    .join(', ')
-}
-
 const Bell = (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" />
     <path d="M10 20a2 2 0 0 0 4 0" />
   </svg>
@@ -61,89 +45,119 @@ function When({ need }: { need: Need }) {
   )
 }
 
-// Your own to-do alerts: a collapsible bar above the list. Open, the items are grouped by what
-// has to be done, most pressing group first and the oldest item first inside each group.
-export function NeedsStrip({ items }: { items: Need[] }) {
-  const [open, setOpen] = useState(readOpen)
-  if (items.length === 0) return null
+// The bell: your own to-do alerts in a panel that opens beside it. Items are grouped by what has to be done,
+// most pressing group first and the oldest item first inside each group. Picking one opens it and closes the panel.
+export function NotificationBell({ items, mobile = false }: { items: Need[]; mobile?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const wrap = useRef<HTMLSpanElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null) // where the desktop panel hangs: just under the bell
   const toggle = () => {
-    const next = !open
-    setOpen(next)
-    try {
-      localStorage.setItem(KEY, next ? '1' : '0')
-    } catch {
-      /* private mode: just not remembered */
+    if (!open && wrap.current && !mobile) {
+      const r = wrap.current.getBoundingClientRect()
+      setAt({ top: r.bottom + 10, right: Math.max(16, window.innerWidth - r.right) })
     }
+    setOpen((o) => !o)
   }
+  const { pathname } = useLocation()
+  useEffect(() => setOpen(false), [pathname])
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e: MouseEvent | TouchEvent) => {
+      const t = e.target as Node
+      if (wrap.current?.contains(t) || panel.current?.contains(t)) return
+      setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('touchstart', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('touchstart', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
   const groups = ORDER.map((k) => ({
     kind: k,
-    rows: items.filter((i) => i.kind === k).sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'))
+    rows: items.filter((i) => i.kind === k).sort((x, y) => (x.date ?? '9999').localeCompare(y.date ?? '9999'))
   })).filter((g) => g.rows.length > 0)
+  const size = mobile ? 'w-11 h-11 -mr-1' : 'w-11 h-11'
 
   return (
-    <section aria-label="Waiting on you" className="mb-4 rounded-2xl bg-[#e8eaee] p-1.5">
-      <button type="button" onClick={toggle} aria-expanded={open} className="w-full min-h-[48px] flex items-center gap-3 pl-2 pr-3 rounded-xl text-left hover:bg-black/[0.03]">
-        <span className="relative w-8 h-8 rounded-full bg-ink text-white flex items-center justify-center shrink-0">
-          {Bell}
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-white text-ink ring-2 ring-[#e8eaee] text-[11px] font-semibold flex items-center justify-center">
-            {items.length}
+    <span ref={wrap} className="relative inline-flex shrink-0">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={items.length ? `Notifications, ${items.length} waiting` : 'Notifications'}
+        aria-expanded={open}
+        title="Notifications"
+        className={`${size} relative rounded-full flex items-center justify-center ${open ? 'bg-ink text-white' : mobile ? 'text-ink hover:bg-canvas' : 'bg-surface shadow-card text-ink hover:bg-[#f0f1f3]'}`}
+      >
+        {Bell}
+        {items.length > 0 && (
+          <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-ink text-white ring-2 ring-surface text-[11px] font-semibold flex items-center justify-center tabular-nums">
+            {items.length > 99 ? '99+' : items.length}
           </span>
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-semibold leading-tight">Waiting on you</span>
-          <span className="block text-sm text-muted truncate">{summary(items)}</span>
-        </span>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`}>
-          <path d="M6 9l6 6 6-6" />
-        </svg>
+        )}
       </button>
 
-      {open && (
-        <div className="mt-1.5 space-y-1.5">
-          {groups.map((g) => (
-            <div key={g.kind} className="rounded-xl bg-surface overflow-hidden">
-              <h3 className="px-4 pt-3 pb-1.5 flex items-center gap-2 text-[15px] font-semibold">
-                {NEED_LABEL[g.kind]}
-                <span className="min-w-6 h-6 px-1.5 rounded-full bg-[#f0f1f3] text-[13px] font-semibold flex items-center justify-center">{g.rows.length}</span>
-              </h3>
-              <ul className="divide-y divide-line">
-                {g.rows.map((n) => (
-                  <li key={n.key}>
-                    <Link
-                      to={n.to}
-                      className="flex flex-col gap-1.5 lg:grid lg:grid-cols-[150px_110px_minmax(0,1fr)_minmax(0,.7fr)_210px_16px] lg:items-center lg:gap-x-4 px-4 py-3 min-h-[52px] hover:bg-canvas"
-                    >
-                      <span className="flex items-center justify-between gap-3 lg:contents">
-                        <span className="font-mono text-[15px] font-normal">{n.title}</span>
-                        <span className="text-sm text-muted lg:text-ink">
-                          {n.fc}
-                          {n.boxes ? <b className="font-bold text-ink ml-2 whitespace-nowrap">{n.boxes} {n.boxes === 1 ? 'box' : 'boxes'}</b> : null}
+      {open &&
+        createPortal(
+        <div
+          ref={panel}
+          role="dialog"
+          aria-label="Notifications"
+          className={`fixed z-50 bg-surface rounded-2xl shadow-[0_24px_60px_-12px_rgba(16,24,40,0.35)] ring-1 ring-black/5 overflow-y-auto overscroll-contain ${
+            mobile ? 'inset-x-3 top-[calc(env(safe-area-inset-top)+60px)] max-h-[calc(100vh-env(safe-area-inset-top)-140px)]' : 'w-[min(560px,calc(100vw-var(--side)-48px))]'
+          }`}
+          style={mobile || !at ? undefined : { top: at.top, right: at.right, maxHeight: `calc(100vh - ${at.top + 16}px)` }}
+        >
+          <div className="sticky top-0 bg-surface px-5 h-14 flex items-center justify-between border-b border-line">
+            <h2 className="text-[17px] font-semibold">Waiting on you</h2>
+            <span className="text-sm text-muted">{items.length === 0 ? 'All clear' : `${items.length} to do`}</span>
+          </div>
+          {groups.length === 0 ? (
+            <p className="px-5 py-8 text-[15px] text-muted">Nothing is waiting on you right now.</p>
+          ) : (
+            groups.map((g) => (
+              <section key={g.kind} aria-label={NEED_LABEL[g.kind]}>
+                <h3 className="px-5 pt-4 pb-1.5 flex items-center gap-2 text-[15px] font-semibold">
+                  {NEED_LABEL[g.kind]}
+                  <span className="min-w-6 h-6 px-1.5 rounded-full bg-[#f0f1f3] text-[13px] font-semibold flex items-center justify-center">{g.rows.length}</span>
+                </h3>
+                <ul className="divide-y divide-line">
+                  {g.rows.map((n) => (
+                    <li key={n.key}>
+                      <Link to={n.to} className="block px-5 py-3 hover:bg-canvas">
+                        <span className="flex items-baseline justify-between gap-3">
+                          <span className="font-mono text-[15px] truncate">{n.title}</span>
+                          <When need={n} />
                         </span>
-                      </span>
-                      <span className="min-w-0 text-sm">
-                        {n.products.slice(0, 2).map((p, i) => (
-                          <span key={i} className="block truncate">
-                            {p}
+                        <span className="block text-sm mt-0.5">
+                          <span className="text-muted">{n.fc}</span>
+                          {n.boxes ? <b className="font-semibold ml-2 whitespace-nowrap">{n.boxes} {n.boxes === 1 ? 'box' : 'boxes'}</b> : null}
+                        </span>
+                        {n.products.slice(0, 2).map((pr, i) => (
+                          <span key={i} className="block text-sm truncate">
+                            {pr}
                           </span>
                         ))}
                         {n.products.length > 2 && <span className="block text-[13px] text-muted">+{n.products.length - 2} more</span>}
-                      </span>
-                      <span className="text-sm text-muted truncate">{n.note}</span>
-                      <span className="lg:justify-self-end">
-                        <When need={n} />
-                      </span>
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="hidden lg:block text-muted">
-                        <path d="M9 6l6 6-6 6" />
-                      </svg>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+                        {n.note && <span className="block text-sm text-muted truncate">{n.note}</span>}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+          <div className="h-2" />
+        </div>,
+        document.body
       )}
-    </section>
+    </span>
   )
 }
 
