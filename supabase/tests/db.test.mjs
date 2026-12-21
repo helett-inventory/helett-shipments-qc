@@ -36,8 +36,8 @@ for (const f of files) {
   }
 }
 
-const U = { inv: '1', qc: '2', wm: '3', fin: '4', mkt: '5' }
-const roles = { inv: 'inventory', qc: 'qc', wm: 'wm', fin: 'finance', mkt: 'marketplace' }
+const U = { inv: '1', qc: '2', wm: '3', fin: '4', mkt: '5', hel: '6' }
+const roles = { inv: 'inventory', qc: 'qc', wm: 'wm', fin: 'finance', mkt: 'marketplace', hel: 'ceo' }
 for (const k in U) {
   const id = U[k].repeat(8) + '-1111-1111-1111-' + U[k].repeat(12)
   U[k] = id
@@ -72,7 +72,7 @@ check('refresh_shipment refused for anon', !(await as('anon', `select refresh_sh
 check('no forged audit rows', (await db.query(`select count(*)::int c from audit_log where action='forged'`)).rows[0].c === 0)
 
 // role matrix on create
-for (const who of ['anon', 'fin', 'mkt', 'wm', 'qc']) check(`create_shipment refused for ${who}`, !(await as(who, `select create_shipment($1::jsonb)`, [shipment('R' + who)])).ok)
+for (const who of ['anon', 'fin', 'mkt', 'hel', 'wm', 'qc']) check(`create_shipment refused for ${who}`, !(await as(who, `select create_shipment($1::jsonb)`, [shipment('R' + who)])).ok)
 
 // validation
 check('blank FBA refused', !(await as('inv', `select create_shipment($1::jsonb)`, [shipment('  ')])).ok)
@@ -97,6 +97,10 @@ for (const who of ['fin', 'mkt']) {
   check(`${who} still reads shipments`, s.ok && s.rows[0].c >= 1)
 }
 check('inventory still reads audit_log', (await as('inv', `select count(*)::int c from audit_log`)).rows[0].c > 0)
+
+check('ceo reads the audit log', (await as('hel', `select count(*)::int c from audit_log`)).rows[0].c > 0)
+check('ceo cannot edit a shipment', !(await as('hel', `select update_shipment('${sid}', '{"warehouse":"BLR4"}')`)).ok)
+check('ceo cannot upload signatures', !(await as('hel', `insert into storage.objects(bucket_id,name) values ('signatures','h.png')`)).ok)
 
 // storage upload
 check('marketplace cannot upload signatures', !(await as('mkt', `insert into storage.objects(bucket_id,name) values ('signatures','x.png')`)).ok)

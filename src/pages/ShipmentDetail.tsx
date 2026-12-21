@@ -13,7 +13,7 @@ import { CopyInvoiceData } from '../components/CopyInvoiceData'
 import { changeDeadline, hoursText, urgency } from '../lib/deadline'
 import { DeadlineBadge, useNow } from '../components/DeadlineBadge'
 import { invalidateAll } from '../lib/cache'
-import { canEditIrn, isFinanceOnly, isViewOnly } from '../lib/roles'
+import { canEditIrn, isFinanceOnly, isCeo, isViewOnly } from '../lib/roles'
 import { lineFromQr } from '../lib/manualQc'
 import { DISPATCH_MODES, FULFILMENT_CENTRES, TRANSPORTS, needsAppointment, needsBoxLabels, needsTransport, type DispatchMode } from '../data/options'
 import { ConfirmModal, ReviewStep, type Change } from '../components/ReasonModal'
@@ -154,7 +154,7 @@ export function ShipmentDetail() {
               {b.ref} · {b.warehouse}
             </span>
             <ModePill mode={b.dispatch_mode} cancelled={b.status === 'Cancelled'} />
-            {(isInv || isWm || isFinance) && <CopyInvoiceData shipments={[b]} />}
+            {(isInv || isWm || isFinance || isCeo(profile)) && <CopyInvoiceData shipments={[b]} />}
           </div>
         }
         action={

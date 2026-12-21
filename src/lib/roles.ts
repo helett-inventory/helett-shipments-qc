@@ -13,4 +13,7 @@ export const isViewOnly = (p: P) => (p?.role === 'finance' || p?.role === 'marke
 export const canSeeDashboard = (p: P) => !isViewOnly(p) && (p?.role !== 'qc' || !!p.is_admin)
 
 // Who may add or change a shipment's IRN / invoice reference.
+// CEO (leadership): sees every page and record, changes nothing. Buttons are gated by the other roles, so none show.
+export const isCeo = (p: P) => p?.role === 'ceo' && !p.is_admin
+
 export const canEditIrn = (p: P) => p?.role === 'finance' || !!p?.is_admin

@@ -1,7 +1,7 @@
 import { usePageState } from '../lib/pageState'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { isFinanceOnly, isViewOnly } from '../lib/roles'
+import { isFinanceOnly, isCeo, isViewOnly } from '../lib/roles'
 import { useAuth } from '../auth/AuthProvider'
 import { useLive } from '../hooks/useLive'
 import { useNeeds } from '../hooks/useNeeds'
@@ -132,7 +132,7 @@ export function Calendar() {
   const dayRows = picked ? (byDay.get(picked) ?? []) : []
   const dayUnits = dayRows.reduce((n, s) => n + s.shipment_lines.filter((l) => l.status !== 'Cancelled').reduce((u, l) => u + l.unit_qty, 0), 0)
   const dayBoxes = dayRows.reduce((n, s) => n + s.box_qty_total, 0)
-  const canCopyInvoice = profile?.role === 'inventory' || profile?.role === 'wm' || !!profile?.is_admin || isFinanceOnly(profile)
+  const canCopyInvoice = profile?.role === 'inventory' || profile?.role === 'wm' || !!profile?.is_admin || isFinanceOnly(profile) || isCeo(profile)
   const navBtn = 'w-9 h-9 rounded-full bg-white/10 flex items-center justify-center hover:bg-white/20 active:scale-95 transition'
 
   return (

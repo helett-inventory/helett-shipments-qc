@@ -1,4 +1,4 @@
-export type Role = 'inventory' | 'qc' | 'wm' | 'finance' | 'marketplace'
+export type Role = 'inventory' | 'qc' | 'wm' | 'finance' | 'marketplace' | 'ceo'
 
 export interface Profile {
   id: string
