@@ -97,7 +97,7 @@ export function SkuPicker({ options, picked, onChange }: { options: SkuOption[];
   )
 }
 
-const COLS = 'lg:grid-cols-[110px_150px_70px_100px_minmax(0,1fr)_80px_70px_170px]'
+const COLS = 'lg:grid-cols-[110px_150px_70px_100px_minmax(0,1fr)_80px_70px_150px_170px]'
 
 // One row per picked SKU line, in the page's "Sort by" order. Cancelled shipments and lines are left out; undated ones go last.
 export function SkuTable({ shipments, picked, viewOnly, sort }: { shipments: Source[]; picked: string[]; viewOnly: boolean; sort: SortId }) {
@@ -126,6 +126,7 @@ export function SkuTable({ shipments, picked, viewOnly, sort }: { shipments: Sou
         <span>SKU</span>
         <span className="text-right">Units</span>
         <span className="text-right">Boxes</span>
+        <span>Received</span>
         <span>Status</span>
       </div>
       <ul className="divide-y divide-line">
@@ -147,6 +148,9 @@ export function SkuTable({ shipments, picked, viewOnly, sort }: { shipments: Sou
                 {l.box_qty ?? '—'}
                 <span className="lg:hidden text-muted"> boxes</span>
               </span>
+              <span className="max-lg:basis-full">
+                <ReceivedBar line={l} dispatched={s.dispatches.length > 0} viewOnly={viewOnly} />
+              </span>
               <span>
                 {viewOnly ? s.dispatches.length > 0 ? <StatusStamp status="Dispatched" /> : <Chip tone="gray">Not dispatched</Chip> : <StatusStamp status={l.status} />}
               </span>
@@ -155,5 +159,31 @@ export function SkuTable({ shipments, picked, viewOnly, sort }: { shipments: Sou
         ))}
       </ul>
     </section>
+  )
+}
+
+// Amazon receiving for one SKU line: units received out of units sent, with the same thin bar as the Calendar.
+function ReceivedBar({ line, dispatched, viewOnly }: { line: ShipmentLine; dispatched: boolean; viewOnly: boolean }) {
+  if (viewOnly) return <span className="text-muted">—</span>
+  if (!dispatched) return <span className="text-muted">Not dispatched</span>
+  const got = line.received_qty ?? 0
+  const short = line.receive_short_qty ?? 0
+  const pct = line.unit_qty ? Math.min(100, (got / line.unit_qty) * 100) : 0
+  return (
+    <span className="block">
+      <span className="flex items-center gap-2">
+        <span className="h-1.5 flex-1 rounded-full bg-[#eef0f2] overflow-hidden min-w-[48px]" aria-hidden="true">
+          <span className="block h-full rounded-full bg-ink" style={{ width: `${pct}%` }} />
+        </span>
+        <span className="tabular-nums text-[13px] shrink-0">
+          {got.toLocaleString()} / {line.unit_qty.toLocaleString()}
+        </span>
+      </span>
+      {short > 0 && (
+        <span className="block text-[12px] text-muted mt-0.5">
+          {line.receive_short_type} {short}
+        </span>
+      )}
+    </span>
   )
 }
