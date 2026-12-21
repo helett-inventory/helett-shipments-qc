@@ -173,7 +173,7 @@ export function PageTitle({
   return (
     <div className="page-title flex items-start justify-between gap-3 mb-5">
       <div className="min-w-0">
-        <h1 className={`text-2xl lg:text-[28px] ${plain ? 'font-normal' : 'font-semibold'} tracking-tight leading-tight break-words`}>{title}</h1>
+        <h1 className={`min-h-[44px] flex items-center text-2xl lg:text-[28px] ${plain ? 'font-normal' : 'font-semibold'} tracking-tight leading-tight break-words`}>{title}</h1>
         {sub && <div className="text-sm text-muted mt-1">{sub}</div>}
       </div>
       <div className="shrink-0 flex items-center gap-2">

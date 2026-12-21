@@ -93,7 +93,7 @@ export function NotificationBell({ items, mobile = false }: { items: Need[]; mob
         aria-label={items.length ? `Notifications, ${items.length} waiting` : 'Notifications'}
         aria-expanded={open}
         title="Notifications"
-        className={`${size} relative rounded-full flex items-center justify-center ${open ? 'bg-ink text-white' : mobile ? 'text-ink hover:bg-canvas' : 'bg-surface shadow-card text-ink hover:bg-[#f0f1f3]'}`}
+        className={`${size} relative ${mobile ? 'rounded-full' : 'rounded-lg'} flex items-center justify-center ${open ? 'bg-ink text-white' : mobile ? 'text-ink hover:bg-canvas' : 'bg-surface shadow-card text-ink hover:bg-[#f0f1f3]'}`}
       >
         {Bell}
         {items.length > 0 && (
