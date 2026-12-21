@@ -1,4 +1,5 @@
 import { clearPageState } from './pageState'
+import { clearSearchIndex } from './searchIndex'
 
 // Local cache for everything the app reads.
 //
@@ -112,6 +113,7 @@ export function invalidateAll() {
 }
 
 export function clearCache() {
+  clearSearchIndex()
   clearPageState()
   store.clear()
   lookups.clear()

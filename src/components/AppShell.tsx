@@ -8,6 +8,7 @@ import { useScrollMemory } from '../hooks/useScrollMemory'
 import { holdWho } from '../lib/format'
 import { NavCount } from './NeedsStrip'
 import { Tip } from './ui'
+import { MobileSearchButton, SearchOverlay, SearchTrigger } from './GlobalSearch'
 import { canSeeDashboard, isViewOnly } from '../lib/roles'
 import type { Shipment } from '../types/db'
 
@@ -131,6 +132,20 @@ export function AppShell() {
       return !v
     })
   const navItems = NAV.filter((n) => !(isViewOnly(profile) && n.to !== '/' && n.to !== '/shipments') && (n.to !== '/dashboard' || canSeeDashboard(profile))) // view-only roles get Calendar and Shipments only
+  // Search opens from the sidebar, the phone top bar, or the "/" and Ctrl/Cmd+K keys.
+  const [searchOpen, setSearchOpen] = useState(false)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      const typing = !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
+      if ((e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault()
+        setSearchOpen(true)
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
   const countFor = (to: string) => (to === '/shipments' ? needs.ships.length : to === '/qc' ? needs.qc.length : 0)
 
   return (
@@ -156,6 +171,10 @@ export function AppShell() {
             </button>
           </Tip>
           {!slim && <span className="font-semibold text-lg tracking-tight">Helett</span>}
+        </div>
+
+        <div className="px-3 pb-3 no-print">
+          <SearchTrigger slim={slim} onOpen={() => setSearchOpen(true)} />
         </div>
 
         <nav className="px-3 space-y-1.5" aria-label="Sections">
@@ -222,6 +241,7 @@ export function AppShell() {
         <div className="px-4 h-14 flex items-center justify-between">
           <span className="font-semibold tracking-tight">Helett</span>
           <div className="flex items-center gap-1" ref={menuRef}>
+            <MobileSearchButton onOpen={() => setSearchOpen(true)} />
             <span className="text-sm text-muted truncate max-w-[110px]">{profile?.name.split(' ')[0]}</span>
             <button
               type="button"
@@ -278,6 +298,8 @@ export function AppShell() {
           <Outlet />
         </main>
       </div>
+
+      {searchOpen && <SearchOverlay viewOnly={isViewOnly(profile)} onClose={() => setSearchOpen(false)} />}
 
       {/* mobile tab bar */}
       <nav

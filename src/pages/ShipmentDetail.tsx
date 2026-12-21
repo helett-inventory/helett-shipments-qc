@@ -5,7 +5,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { useLive } from '../hooks/useLive'
 import { errText, supabase, callRpc } from '../lib/supabase'
 import { fmtDate, fmtDateTime, fromLocalInput, holdWho, toLocalInput } from '../lib/format'
-import { BackLink, Btn, ModePill, Choice, Chip, ErrorBox, Field, HoldStamp, Loading, Modal, Notice, Page, StickyHead, PageTitle, Panel, StatusStamp, inputCls } from '../components/ui'
+import { BackLink, Btn, MODE_LOOK, ModePill, Choice, Chip, ErrorBox, Field, HoldStamp, Loading, Modal, Notice, Page, StickyHead, PageTitle, Panel, StatusStamp, inputCls } from '../components/ui'
 import { SearchableSelect } from '../components/SearchableSelect'
 import { DateInput } from '../components/DateInput'
 import { getSkus } from '../services/lookups'
@@ -183,6 +183,8 @@ export function ShipmentDetail() {
           </div>
         </Notice>
       )}
+
+      <KeyFacts b={b} />
 
       <div className="grid lg:grid-cols-[1fr_300px] gap-5 items-start">
         <div className="space-y-5 min-w-0 order-2 lg:order-1">
@@ -483,7 +485,6 @@ export function ShipmentDetail() {
           {(!fin || isFinance) && <IrnPanel value={b.irn ?? ''} editable={irnEditor} onSave={(v) => rpc('set_irn', { p_ship: b.id, p_irn: v })} />}
           <Panel title="Details">
             <dl className="space-y-3 text-sm">
-              <Fact k="Mode of dispatch" v={b.dispatch_mode ?? ''} />
               {dl && (
                 <div>
                   <dt className="text-[13px] text-muted">Time left to cancel or reschedule</dt>
@@ -492,10 +493,8 @@ export function ShipmentDetail() {
                   </dd>
                 </div>
               )}
-              <Fact k="Appointment" v={needsAppointment(b.dispatch_mode ?? '') ? (b.appointment_at ? fmtDateTime(b.appointment_at) : '') : 'Not needed'} />
               <Fact k="Transport" v={needsTransport(b.dispatch_mode ?? '') ? b.transport ?? '' : (b.dispatch_mode === 'Bluedart' ? 'Collected by Bluedart' : 'Collected by Amazon')} />
               <Fact k="Dispatch date" v={fmtDate(b.dispatch_date)} />
-              <LineTotals lines={b.shipment_lines.filter((l) => l.status !== 'Cancelled')} />
               <Fact k="Boxes sent" v={`${boxesSent} of ${b.box_qty_total}`} />
               <Fact k="Created" v={fmtDate(b.created_at)} />
               {b.remarks && <Fact k="Remarks" v={b.remarks} />}
@@ -1331,15 +1330,69 @@ function DeleteModal({ fbaId, onClose, onDelete }: { fbaId: string; onClose: () 
   )
 }
 
-// Totals added up from the SKU lines, to compare with the box count entered when the shipment was created.
-function LineTotals({ lines }: { lines: { unit_qty: number; box_qty: number | null }[] }) {
+// The things a person must see before anything else: how it goes out, when, and how much.
+// Mode is a solid slab in its own colour (the same colours as the mode pill); the rest are large figures.
+function KeyFacts({ b }: { b: Shipment & { shipment_lines: ShipmentLine[]; dispatches: { boxes_sent: number }[] } }) {
+  const lines = b.shipment_lines.filter((l) => l.status !== 'Cancelled')
   const units = lines.reduce((n, l) => n + l.unit_qty, 0)
   const boxes = lines.reduce((n, l) => n + (l.box_qty ?? 0), 0)
-  const missing = lines.filter((l) => l.box_qty == null).length
+  const noBoxCount = lines.filter((l) => l.box_qty == null).length
+  const sent = b.dispatches.reduce((n, d) => n + d.boxes_sent, 0)
+  const cancelled = b.status === 'Cancelled'
+  const mode = b.dispatch_mode ?? ''
+  const hasAppt = needsAppointment(mode)
+  const appt = hasAppt && b.appointment_at ? new Date(b.appointment_at) : null
+  const slab = cancelled ? 'bg-[#fde8e6] text-fail/80' : (MODE_LOOK[mode] ?? 'bg-[#eceef2] text-muted')
+  const onDark = !cancelled && mode === 'Drop In'
+  const big = 'text-[28px] lg:text-[34px] font-semibold tracking-tight tabular-nums leading-none'
+  const label = 'text-[13px] font-medium'
+  const sub = 'mt-2 text-sm'
+  const transport = needsTransport(mode) ? b.transport || 'Transport not set' : mode === 'Bluedart' ? 'Collected by Bluedart' : 'Collected by Amazon'
   return (
-    <>
-      <Fact k="Total SKUs" v={String(lines.length)} />
-      <Fact k="Total qty and boxes (SKU lines)" v={`${units.toLocaleString()} units, ${boxes.toLocaleString()} boxes${missing ? ` (${missing} SKU${missing === 1 ? ' has' : 's have'} no box count)` : ''}`} />
-    </>
+    <section aria-label="Key facts" className="mb-5 grid grid-cols-2 lg:grid-cols-[1.15fr_0.9fr_1.35fr_0.85fr_0.85fr] gap-px bg-line rounded-xl overflow-hidden shadow-card">
+      <div className={`${slab} p-4 lg:p-5 col-span-2 lg:col-span-1`}>
+        <div className={`${label} ${onDark ? 'text-white/70' : 'opacity-70'}`}>Dispatch mode</div>
+        <div className={`mt-2 ${big} tracking-tight`}>{mode || 'Not set'}</div>
+        <div className={`${sub} ${onDark ? 'text-white/80' : 'opacity-80'}`}>{transport}</div>
+      </div>
+
+      <div className="bg-surface p-4 lg:p-5">
+        <div className={`${label} text-muted`}>Destination FC</div>
+        <div className={`mt-2 ${big}`}>{b.warehouse || 'Not set'}</div>
+        <div className={`${sub} text-muted`}>{b.ref}</div>
+      </div>
+
+      <div className="bg-surface p-4 lg:p-5">
+        {hasAppt ? (
+          <>
+            <div className={`${label} text-muted`}>Appointment</div>
+            <div className={`mt-2 ${big} ${appt ? '' : 'text-fail'}`}>{appt ? fmtDate(b.appointment_at) : 'Not set'}</div>
+            <div className={`${sub} font-semibold text-ink text-lg`}>{appt ? `${appt.toLocaleDateString('en-GB', { weekday: 'long' })}, ${appt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })}` : 'Add the appointment date and time'}</div>
+          </>
+        ) : (
+          <>
+            <div className={`${label} text-muted`}>Pickup date</div>
+            <div className={`mt-2 ${big}`}>{b.dispatch_date ? fmtDate(b.dispatch_date) : 'Not set'}</div>
+            <div className={`${sub} text-muted`}>No appointment needed</div>
+          </>
+        )}
+      </div>
+
+      <div className="bg-surface p-4 lg:p-5">
+        <div className={`${label} text-muted`}>Units</div>
+        <div className={`mt-2 ${big}`}>{units.toLocaleString()}</div>
+        <div className={`${sub} text-muted`}>
+          {lines.length} SKU{lines.length === 1 ? '' : 's'}
+        </div>
+      </div>
+
+      <div className="bg-surface p-4 lg:p-5">
+        <div className={`${label} text-muted`}>Boxes</div>
+        <div className={`mt-2 ${big}`}>{boxes.toLocaleString()}</div>
+        <div className={`${sub} ${boxes !== b.box_qty_total || noBoxCount ? 'text-warn font-medium' : 'text-muted'}`}>
+          {noBoxCount ? `${noBoxCount} SKU${noBoxCount === 1 ? ' has' : 's have'} no box count` : boxes !== b.box_qty_total ? `Shipment total says ${b.box_qty_total}` : `${sent} of ${boxes} sent`}
+        </div>
+      </div>
+    </section>
   )
 }
