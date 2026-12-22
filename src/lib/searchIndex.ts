@@ -17,11 +17,18 @@ const FRESH_MS = 60_000
 let rows: SearchRow[] | null = null
 let loadedAt = 0
 let inflight: Promise<SearchRow[]> | null = null
+let generation = 0 // a request started before a change or sign-out must not refill the index
 
-export function clearSearchIndex() {
-  rows = null
+// Something changed: the next search reads again (the old rows stay on screen meanwhile).
+export function staleSearchIndex() {
+  generation++
   loadedAt = 0
   inflight = null
+}
+
+export function clearSearchIndex() {
+  staleSearchIndex()
+  rows = null
 }
 
 export function cachedIndex(): SearchRow[] | null {
@@ -31,7 +38,8 @@ export function cachedIndex(): SearchRow[] | null {
 export async function loadIndex(): Promise<SearchRow[]> {
   if (rows && Date.now() - loadedAt < FRESH_MS) return rows
   if (inflight) return inflight
-  inflight = fetchAll<SearchRow>((a, b) =>
+  const started = generation
+  const request = fetchAll<SearchRow>((a, b) =>
     supabase
       .from('shipments')
       .select('id, ref, fba_id, warehouse, dispatch_date, dispatch_mode, status, irn, shipment_lines(asin, product_name, status)')
@@ -40,14 +48,17 @@ export async function loadIndex(): Promise<SearchRow[]> {
       .range(a, b)
   )
     .then((data) => {
-      rows = data
-      loadedAt = Date.now()
+      if (started === generation) {
+        rows = data
+        loadedAt = Date.now()
+      }
       return data
     })
     .finally(() => {
-      inflight = null
+      if (inflight === request) inflight = null
     })
-  return inflight
+  inflight = request
+  return request
 }
 
 export interface SearchHit {

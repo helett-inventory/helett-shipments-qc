@@ -14,6 +14,7 @@ import { RecordView } from '../components/RecordView'
 import { RecordSheet, draftFromInspection, failReason, type Draft, type RecordBundle } from '../components/RecordSheet'
 import type { BoxCheck, FnskuCheck, Inspection, Shipment, ShipmentLine } from '../types/db'
 import { CopyId } from '../components/CopyId'
+import { HeaderTools } from '../components/HeaderTools'
 
 const BarcodeScanner = lazy(() => import('../components/BarcodeScanner'))
 
@@ -204,6 +205,7 @@ export function QCRecord() {
             </p>
           </div>
           <span className="flex gap-1.5 items-center flex-wrap justify-end">
+            <HeaderTools />
             {data.ship.on_hold && <HoldStamp />}
             <StatusStamp status={data.insp.status} />
           </span>

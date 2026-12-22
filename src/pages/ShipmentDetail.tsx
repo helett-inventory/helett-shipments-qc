@@ -1391,8 +1391,8 @@ function KeyFacts({ b }: { b: Shipment & { shipment_lines: ShipmentLine[]; dispa
       <div className="bg-surface p-4 lg:p-5">
         <div className={`${label} text-muted`}>Boxes</div>
         <div className={`mt-2 ${big}`}>{boxes.toLocaleString()}</div>
-        <div className={`${sub} ${boxes !== b.box_qty_total || noBoxCount ? 'text-warn font-medium' : 'text-muted'}`}>
-          {noBoxCount ? `${noBoxCount} SKU${noBoxCount === 1 ? ' has' : 's have'} no box count` : boxes !== b.box_qty_total ? `Shipment total says ${b.box_qty_total}` : `${sent} of ${boxes} sent`}
+        <div className={`${sub} ${!cancelled && (boxes !== b.box_qty_total || noBoxCount) ? 'text-warn font-medium' : 'text-muted'}`}>
+          {cancelled ? 'Shipment cancelled' : noBoxCount ? `${noBoxCount} SKU${noBoxCount === 1 ? ' has' : 's have'} no box count` : boxes !== b.box_qty_total ? `Shipment total says ${b.box_qty_total}` : `${sent} of ${boxes} sent`}
         </div>
       </div>
     </section>

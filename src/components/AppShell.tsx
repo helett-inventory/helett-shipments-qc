@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider'
 import { supabase } from '../lib/supabase'
 import { startRealtime } from '../lib/realtime'
 import { useNeeds } from '../hooks/useNeeds'
+import { NeedsContext } from '../hooks/needsContext'
 import { useScrollMemory } from '../hooks/useScrollMemory'
 import { holdWho } from '../lib/format'
 import { NavCount, NotificationBell } from './NeedsStrip'
@@ -141,7 +142,8 @@ export function AppShell() {
       const typing = !!t && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
       if ((e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
         e.preventDefault()
-        setSearchOpen(true)
+        // never on top of a popup form: one Esc would close both and lose what was typed
+        if (!document.querySelector('[aria-modal="true"]')) setSearchOpen(true)
       }
     }
     const onOpen = () => setSearchOpen(true)
@@ -299,7 +301,9 @@ export function AppShell() {
         ))}
 
         <main className="pb-24 lg:pb-10 print:pb-0">
-          <Outlet />
+          <NeedsContext.Provider value={bellItems}>
+            <Outlet />
+          </NeedsContext.Provider>
         </main>
       </div>
 

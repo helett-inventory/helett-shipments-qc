@@ -1,4 +1,5 @@
-import { useNeeds } from '../hooks/useNeeds'
+import { useContext } from 'react'
+import { NeedsContext } from '../hooks/needsContext'
 import { NotificationBell } from './NeedsStrip'
 
 // Search and notifications for the top right of every desktop page header, to the left of the page's own buttons
@@ -6,7 +7,7 @@ import { NotificationBell } from './NeedsStrip'
 export const OPEN_SEARCH = 'helett:open-search'
 
 export function HeaderTools() {
-  const needs = useNeeds()
+  const items = useContext(NeedsContext)
   return (
     <div className="hidden lg:flex items-center gap-2 no-print">
       <button
@@ -22,7 +23,7 @@ export function HeaderTools() {
         <span>Search shipments</span>
         <kbd className="ml-auto text-[12px] font-sans font-medium rounded-md bg-canvas px-1.5 py-0.5">/</kbd>
       </button>
-      <NotificationBell items={[...needs.ships, ...needs.qc]} />
+      <NotificationBell items={items} />
     </div>
   )
 }

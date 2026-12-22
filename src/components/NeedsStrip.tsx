@@ -132,7 +132,7 @@ export function NotificationBell({ items, mobile = false }: { items: Need[]; mob
                 <ul className="divide-y divide-line">
                   {g.rows.map((n) => (
                     <li key={n.key}>
-                      <Link to={n.to} className="block px-5 py-3 hover:bg-canvas">
+                      <Link to={n.to} onClick={() => setOpen(false)} className="block px-5 py-3 hover:bg-canvas">
                         <span className="flex items-baseline justify-between gap-3">
                           <span className="flex items-center gap-1 min-w-0"><span className="font-mono text-[15px] truncate">{n.title}</span><CopyId id={n.title} /></span>
                           <When need={n} />
@@ -148,7 +148,7 @@ export function NotificationBell({ items, mobile = false }: { items: Need[]; mob
                         ))}
                         {n.products.length > 2 && <span className="block text-[13px] text-muted">+{n.products.length - 2} more</span>}
                         {n.note && <span className="block text-sm text-muted truncate">{n.note}</span>}
-                        {n.received && n.kind !== 'invoice' && <ReceiveBar got={n.received.got} units={n.received.units} className="mt-1.5" />}
+                        {n.received && n.kind !== 'invoice' && <ReceiveBar got={n.received.got} units={n.received.units} short={n.received.short} className="mt-1.5" />}
                       </Link>
                     </li>
                   ))}

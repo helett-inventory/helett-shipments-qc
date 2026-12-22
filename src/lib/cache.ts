@@ -1,5 +1,5 @@
 import { clearPageState } from './pageState'
-import { clearSearchIndex } from './searchIndex'
+import { clearSearchIndex, staleSearchIndex } from './searchIndex'
 
 // Local cache for everything the app reads.
 //
@@ -95,6 +95,7 @@ export function subscribeQuery(key: string, l: Listener): () => void {
 }
 
 export function invalidateTables(tables: string[]) {
+  if (tables.includes('shipments') || tables.includes('shipment_lines')) staleSearchIndex()
   store.forEach((e) => {
     if (e.tables.some((t) => tables.includes(t))) e.stale = true
   })
@@ -106,6 +107,7 @@ export function invalidateTables(tables: string[]) {
 }
 
 export function invalidateAll() {
+  staleSearchIndex()
   store.forEach((e) => {
     e.stale = true
   })

@@ -46,7 +46,7 @@ export interface Need {
   date: string | null // dispatch date
   boxes: number | null // box count (whole shipment, or this SKU for a QC case)
   to: string
-  received?: { got: number; units: number } // shipment items only
+  received?: { got: number; units: number; short: number } // shipment items only
 }
 
 export const NEED_LABEL: Record<NeedKind, string> = {
@@ -103,7 +103,7 @@ export function useNeeds() {
     for (const s of data?.ships ?? []) {
       const live = s.shipment_lines.filter((l) => l.status !== 'Cancelled')
       const to = `/shipments/${s.id}`
-      const base = { title: s.fba_id, fc: s.warehouse, note: '', products: live.map((l) => `${l.product_name} · ${l.unit_qty}`), date: s.dispatch_date, boxes: s.box_qty_total ?? null, to, received: { got: live.reduce((n, l) => n + (l.received_qty ?? 0), 0), units: live.reduce((n, l) => n + l.unit_qty, 0) } }
+      const base = { title: s.fba_id, fc: s.warehouse, note: '', products: live.map((l) => `${l.product_name} · ${l.unit_qty}`), date: s.dispatch_date, boxes: s.box_qty_total ?? null, to, received: { got: live.reduce((n, l) => n + (l.received_qty ?? 0), 0), units: live.reduce((n, l) => n + l.unit_qty, 0), short: live.reduce((n, l) => n + (l.receive_short_qty ?? 0), 0) } }
       // Accounts: every live shipment still without its invoice reference, counted from the dispatch date.
       if (isFin && !s.irn && s.dispatch_date && s.dispatch_date >= invoiceFrom) ships.push({ ...base, key: `i${s.id}`, kind: 'invoice', note: 'Add the invoice reference (IRN) and e-way bill' })
       if (isWm && s.dispatches.some((d) => !d.wm_approved_at)) ships.push({ ...base, key: `a${s.id}`, kind: 'approve' })

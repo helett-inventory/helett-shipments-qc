@@ -401,6 +401,7 @@ export function Shipments() {
                               <ReceiveBar
                                 got={liveLines.reduce((n, l) => n + (l.received_qty ?? 0), 0)}
                                 units={liveLines.reduce((n, l) => n + l.unit_qty, 0)}
+                                short={liveLines.reduce((n, l) => n + (l.receive_short_qty ?? 0), 0)}
                                 className="w-full max-lg:basis-full"
                               />
                             )}
