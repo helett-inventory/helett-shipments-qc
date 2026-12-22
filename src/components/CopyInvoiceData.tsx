@@ -12,7 +12,7 @@ type Source = Pick<Shipment, 'fba_id' | 'warehouse' | 'irn' | 'dispatch_date' | 
 
 // Tab-separated rows (one per SKU line) that paste straight into a spreadsheet, for the accounts team's invoice.
 // With several shipments, a blank row separates one FBA ID from the next. Cancelled lines are left out.
-export function CopyInvoiceData({ shipments, label = 'Copy invoice data' }: { shipments: Source[]; label?: string }) {
+export function CopyInvoiceData({ shipments, label = 'Copy invoice data', iconOnly = false }: { shipments: Source[]; label?: string; iconOnly?: boolean }) {
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle')
   async function copy() {
     setState('busy')
@@ -56,11 +56,12 @@ export function CopyInvoiceData({ shipments, label = 'Copy invoice data' }: { sh
         type="button"
         onClick={copy}
         disabled={state === 'busy'}
-        className={`inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-[13px] font-semibold ${
+        aria-label={state === 'done' ? 'Copied' : state === 'failed' ? 'Copy failed' : label}
+        className={`inline-flex items-center justify-center gap-1.5 rounded-full text-[13px] font-semibold ${iconOnly ? 'h-9 w-9' : 'h-7 px-3'} ${
           state === 'done' ? 'bg-[#d8f2e0] text-[#0f6b32]' : state === 'failed' ? 'bg-[#fde8e6] text-fail' : 'bg-[#eceef1] text-ink hover:bg-[#e1e4e8]'
         }`}
       >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <svg width={iconOnly ? 16 : 13} height={iconOnly ? 16 : 13} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           {state === 'done' ? (
             <path d="M5 12.5 10 17.5 19 7" />
           ) : (
@@ -70,7 +71,7 @@ export function CopyInvoiceData({ shipments, label = 'Copy invoice data' }: { sh
             </>
           )}
         </svg>
-        {state === 'done' ? 'Copied' : state === 'failed' ? 'Copy failed' : label}
+        {!iconOnly && (state === 'done' ? 'Copied' : state === 'failed' ? 'Copy failed' : label)}
       </button>
     </Tip>
   )

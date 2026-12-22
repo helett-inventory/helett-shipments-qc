@@ -268,7 +268,7 @@ export function Calendar() {
                     Add
                   </Link>
                 )}
-                {canCopyInvoice && dayRows.length > 0 && <CopyInvoiceData key={picked} shipments={dayRows} label="Copy" />}
+                {canCopyInvoice && dayRows.length > 0 && <CopyInvoiceData key={picked} shipments={dayRows} label="Copy invoice data" iconOnly />}
               </div>
             </div>
             {picked && dayRows.length === 0 && <p className="px-4 py-8 text-sm text-muted text-center">No shipments on this day.</p>}
