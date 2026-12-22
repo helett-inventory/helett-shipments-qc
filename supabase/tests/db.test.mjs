@@ -183,5 +183,26 @@ check('line can be reopened', (await as('inv', `select close_receiving('${m.lid}
 await as('inv', `select set_received('${m.lid}',10)`)
 check('close refused when all received', !(await as('inv', `select close_receiving('${m.lid}','Returned','x')`)).ok)
 
+// ---- audit fixes (patch 036)
+const stranger = '99999999-1111-1111-1111-999999999999'
+U.stranger = stranger
+await db.exec(`insert into auth.users values ('${stranger}')`)
+for (const t of ['shipments', 'shipment_lines', 'inspections', 'dispatches', 'profiles', 'audit_log', 'sku_map']) {
+  const r = await as('stranger', `select count(*)::int c from ${t}`)
+  check(`login without a profile reads 0 rows of ${t}`, r.ok && r.rows[0].c === 0, JSON.stringify(r))
+}
+const status = async (x) => (await q(`select s.status ship, l.status line from shipments s join shipment_lines l on l.shipment_id=s.id where l.id='${x.lid}'`))[0]
+const send = (x, units) => as('inv', `select confirm_dispatch('${x.sid}',$1::jsonb)`, [JSON.stringify({ boxes_sent: 1, lines: [{ line_id: x.lid, units }] })])
+const approve = (x) => as('wm', `select approve_dispatch((select id from dispatches where shipment_id='${x.sid}'))`)
+m = await mk('L6')
+await as('qc', `select submit_inspection('${m.iid}','${ok10}')`)
+await send(m, 6)
+await approve(m)
+await as('inv', `select update_line('${m.lid}',6,1)`)
+check('quantity cut to dispatched closes the line', (await status(m)).line === 'Closed' && (await status(m)).ship === 'Closed', JSON.stringify(await status(m)))
+await as('inv', `select update_line('${m.lid}',9,1)`)
+check('quantity raised reopens the line', (await status(m)).line === 'Partially Dispatched' && (await status(m)).ship === 'Partially Dispatched', JSON.stringify(await status(m)))
+check('the extra units can be dispatched', (await send(m, 3)).ok)
+
 console.log(failed ? `\n${failed} FAILED` : '\nAll passed')
 process.exit(failed ? 1 : 0)

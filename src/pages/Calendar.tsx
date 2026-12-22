@@ -63,7 +63,7 @@ export function Calendar() {
   const kindOf = (s: Row): Kind => {
     if (s.status === 'Closed') return 'done'
     if (s.on_hold && !fin) return 'hold'
-    if ((s.dispatch_date ?? '') < today) return 'late'
+    if (s.status !== 'Dispatched' && (s.dispatch_date ?? '') < today) return 'late'
     return s.dispatch_mode === 'Drop In' ? 'dropin' : 'other'
   }
 

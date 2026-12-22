@@ -161,7 +161,7 @@ export function computeDashboard(data: DashboardData, range: DRange, now = Date.
   const daily = { values: dayStarts.map((d) => perDay.get(localDay(d)) ?? 0), labels: dayStarts.map(dayLabel) }
 
   const STAGES = ['Created', 'QC In Progress', 'QC Done', 'Partially Dispatched', 'Dispatched'] as const
-  const pipeline = STAGES.map((st) => ({ label: st === 'QC In Progress' ? 'QC in progress' : st === 'QC Done' ? 'Ready to dispatch' : st === 'Created' ? 'Waiting for QC' : st, value: ships.filter((s) => s.status === st).length }))
+  const pipeline = STAGES.map((st) => ({ label: st === 'QC In Progress' ? 'QC in progress' : st === 'QC Done' ? 'Ready to dispatch' : st === 'Created' ? 'Waiting for QC' : st, value: ships.filter((s) => s.status === st && live(s).some((l) => l.status !== 'Not Dispatched')).length }))
 
   // Units dispatched in the range, by how the shipment goes out (ATS, Drop In, Bluedart).
   const KNOWN = ['ATS', 'Drop In', 'Bluedart']

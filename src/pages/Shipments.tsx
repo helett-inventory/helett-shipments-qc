@@ -37,6 +37,9 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 const isFinished = (s: Row) => s.status === 'Closed' || s.status === 'Cancelled'
 
+// False when every line is cancelled or marked Not dispatched: there is nothing to send.
+const hasActiveLine = (s: Row) => s.shipment_lines.some((l) => l.status !== 'Cancelled' && l.status !== 'Not Dispatched')
+
 function matches(s: Row, f: Filter, today: string, tomorrow: string): boolean {
   switch (f) {
     case 'deadline':
@@ -46,7 +49,7 @@ function matches(s: Row, f: Filter, today: string, tomorrow: string): boolean {
     case 'tomorrow':
       return !isFinished(s) && s.dispatch_date === tomorrow
     case 'ready':
-      return s.status === 'QC Done' || s.status === 'Partially Dispatched'
+      return (s.status === 'QC Done' || s.status === 'Partially Dispatched') && hasActiveLine(s)
     case 'finished':
       return isFinished(s)
     default:
@@ -73,11 +76,12 @@ function buildGroups(rows: Row[], today: string, tomorrow: string, filter: Filte
   const overdue: Row[] = []
   const days = new Map<string, Row[]>()
   const undated: Row[] = []
+  const sentOpen: Row[] = [] // left the warehouse, waiting to be closed: not overdue
   const finished: Row[] = []
   for (const s of rows) {
     if (isFinished(s)) finished.push(s)
     else if (!s.dispatch_date) undated.push(s)
-    else if (s.dispatch_date < today) overdue.push(s)
+    else if (s.dispatch_date < today) (s.status === 'Dispatched' ? sentOpen : overdue).push(s)
     else days.set(s.dispatch_date, [...(days.get(s.dispatch_date) ?? []), s])
   }
   const out: Group[] = []
@@ -97,6 +101,7 @@ function buildGroups(rows: Row[], today: string, tomorrow: string, filter: Filte
       tone: 'fail',
       rows: overdue.sort((a, b) => (a.dispatch_date! < b.dispatch_date! ? -1 : 1))
     })
+  if (sentOpen.length) out.push({ key: 'sent', title: 'Dispatched', note: 'Not closed yet', rows: sentOpen.sort((a, b) => b.dispatch_date!.localeCompare(a.dispatch_date!)) })
   if (undated.length) out.push({ key: 'none', title: 'No dispatch date', rows: undated.sort(byApp) })
   if (finished.length)
     out.push({
@@ -123,7 +128,7 @@ function StatusIcons({
   hold: boolean
   labelsPending: boolean
   awaitingWm: boolean
-  lines: { unit_qty: number; received_qty?: number | null; receive_short_qty?: number | null }[]
+  lines: { status: string; unit_qty: number; received_qty?: number | null; receive_short_qty?: number | null }[]
 }) {
   const holdChip = hold ? (
     <Tip label="On hold">
@@ -159,6 +164,7 @@ function StatusIcons({
 
   // 2. Dispatch, with the single action that is needed right now
   if (dispatched) slots.push({ state: 'done', label: 'Dispatched' })
+  else if (lines.every((l) => l.status === 'Not Dispatched')) slots.push({ state: 'idle', glyph: 'truck', label: 'Marked not dispatched' })
   else if (!qcDone) slots.push({ state: 'idle', glyph: 'truck', label: 'Dispatch: after QC' })
   else if (awaitingWm) slots.push({ state: 'active', glyph: 'pen', label: 'Awaiting warehouse manager' })
   else if (labelsPending) slots.push({ state: 'active', glyph: 'tag', label: 'Box labels pending' })
@@ -211,7 +217,7 @@ export function Shipments() {
           .range(a, b)
       )
     },
-    ['shipments', 'shipment_lines', 'dispatches'],
+    ['shipments', 'shipment_lines', 'dispatches', 'box_label_checks'],
     'shipments-list'
   )
   const fin = isViewOnly(profile)

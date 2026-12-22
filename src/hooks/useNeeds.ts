@@ -109,7 +109,8 @@ export function useNeeds() {
       if (isWm && s.dispatches.some((d) => !d.wm_approved_at)) ships.push({ ...base, key: `a${s.id}`, kind: 'approve' })
       if (isInv) {
         if (s.on_hold) ships.push({ ...base, key: `h${s.id}`, kind: 'hold', note: [s.hold_reason, holdWho(s.hold_by, s.hold_at)].filter(Boolean).join(' · ') })
-        const ready = s.status === 'QC Done' || s.status === 'Partially Dispatched'
+        // nothing to send when every line is cancelled or marked Not dispatched
+        const ready = (s.status === 'QC Done' || s.status === 'Partially Dispatched') && live.some((l) => l.status !== 'Not Dispatched')
         const labels = ready && needsBoxLabels(s.dispatch_mode ?? '') && s.box_label_checks.some((c) => !c.scanned)
         if (labels) ships.push({ ...base, key: `l${s.id}`, kind: 'labels' })
         else if (ready && !s.dispatches.some((d) => !d.wm_approved_at)) ships.push({ ...base, key: `d${s.id}`, kind: 'dispatch' })
