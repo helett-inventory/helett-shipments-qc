@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import { fmtDate, todayISO } from '../lib/format'
 import { NEED_LABEL, type Need, type NeedKind } from '../hooks/useNeeds'
+import { CopyId } from './CopyId'
+import { ReceiveBar } from './ReceiveBar'
 
 // Most pressing first.
 const ORDER: NeedKind[] = ['invoice', 'hold', 'approve', 'labels', 'dispatch', 'recheck', 'qc', 'review', 'receive']
@@ -132,7 +134,7 @@ export function NotificationBell({ items, mobile = false }: { items: Need[]; mob
                     <li key={n.key}>
                       <Link to={n.to} className="block px-5 py-3 hover:bg-canvas">
                         <span className="flex items-baseline justify-between gap-3">
-                          <span className="font-mono text-[15px] truncate">{n.title}</span>
+                          <span className="flex items-center gap-1 min-w-0"><span className="font-mono text-[15px] truncate">{n.title}</span><CopyId id={n.title} /></span>
                           <When need={n} />
                         </span>
                         <span className="block text-sm mt-0.5">
@@ -146,6 +148,7 @@ export function NotificationBell({ items, mobile = false }: { items: Need[]; mob
                         ))}
                         {n.products.length > 2 && <span className="block text-[13px] text-muted">+{n.products.length - 2} more</span>}
                         {n.note && <span className="block text-sm text-muted truncate">{n.note}</span>}
+                        {n.received && n.kind !== 'invoice' && <ReceiveBar got={n.received.got} units={n.received.units} className="mt-1.5" />}
                       </Link>
                     </li>
                   ))}

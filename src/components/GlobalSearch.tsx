@@ -4,6 +4,7 @@ import { cachedIndex, loadIndex, searchShipments, type SearchRow } from '../lib/
 import { fmtDate } from '../lib/format'
 import { errText } from '../lib/supabase'
 import { ModePill, StatusStamp } from './ui'
+import { CopyId } from './CopyId'
 
 const SearchIcon = ({ size = 18 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -154,7 +155,7 @@ export function SearchOverlay({ onClose, viewOnly }: { onClose: () => void; view
                 >
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2 min-w-0">
-                      <span className="font-mono text-[15px] truncate">{row.fba_id}</span>
+                      <span className="flex items-center gap-1 min-w-0"><span className="font-mono text-[15px] truncate">{row.fba_id}</span><CopyId id={row.fba_id} /></span>
                       <span className="text-[13px] text-muted shrink-0">{row.ref}</span>
                     </span>
                     <span className="block text-sm text-muted truncate mt-0.5">

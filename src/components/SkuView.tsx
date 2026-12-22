@@ -4,6 +4,7 @@ import { fmtDate } from '../lib/format'
 import { compareBy, type SortId } from '../lib/shipmentSort'
 import { Chip, Empty, ModePill, StatusStamp, inputCls } from './ui'
 import type { Shipment, ShipmentLine } from '../types/db'
+import { CopyId } from './CopyId'
 
 type Source = Shipment & { shipment_lines: ShipmentLine[]; dispatches: { id: string }[] }
 
@@ -134,7 +135,7 @@ export function SkuTable({ shipments, picked, viewOnly, sort }: { shipments: Sou
           <li key={l.id}>
             <Link to={`/shipments/${s.id}`} className={`flex flex-wrap items-center gap-x-3 gap-y-1 lg:grid ${COLS} lg:gap-x-4 px-4 lg:px-5 py-3 hover:bg-canvas text-sm`}>
               <span className="font-semibold">{s.dispatch_date ? fmtDate(s.dispatch_date) : '—'}</span>
-              <span className="font-mono break-all">{s.fba_id}</span>
+              <span className="font-mono break-all">{s.fba_id} <CopyId id={s.fba_id} /></span>
               <span className="text-muted lg:text-ink">{s.warehouse}</span>
               <span>
                 <ModePill mode={s.dispatch_mode} />

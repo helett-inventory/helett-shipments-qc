@@ -11,6 +11,7 @@ import { CopyInvoiceData } from '../components/CopyInvoiceData'
 import { DeadlineBadge } from '../components/DeadlineBadge'
 import { changeDeadline } from '../lib/deadline'
 import type { Shipment, ShipmentLine } from '../types/db'
+import { CopyId } from '../components/CopyId'
 
 type Row = Shipment & { shipment_lines: Pick<ShipmentLine, 'product_name' | 'asin' | 'unit_qty' | 'box_qty' | 'status' | 'received_qty' | 'receive_short_qty'>[] }
 type Kind = 'dropin' | 'other' | 'late' | 'hold' | 'done'
@@ -285,6 +286,7 @@ export function Calendar() {
                       <div className="flex items-center gap-2">
                         <Dot kind={kindOf(s)} />
                         <span className="font-mono text-[15px] font-normal">{s.fba_id}</span>
+                        <CopyId id={s.fba_id} />
                         <span className="ml-auto text-sm text-muted">{s.warehouse}</span>
                       </div>
                       <div className="mt-1.5 text-sm truncate">{lines.length === 1 ? lines[0].product_name : `${lines.length} SKUs`}</div>

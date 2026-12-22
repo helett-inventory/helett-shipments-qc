@@ -18,6 +18,7 @@ import { lineFromQr } from '../lib/manualQc'
 import { DISPATCH_MODES, FULFILMENT_CENTRES, TRANSPORTS, needsAppointment, needsBoxLabels, needsTransport, type DispatchMode } from '../data/options'
 import { ConfirmModal, ReviewStep, type Change } from '../components/ReasonModal'
 import type { AuditRow, BoxCheck, Dispatch, Inspection, Shipment, ShipmentLine, SkuRow } from '../types/db'
+import { CopyId } from '../components/CopyId'
 
 const BarcodeScanner = lazy(() => import('../components/BarcodeScanner'))
 
@@ -153,6 +154,7 @@ export function ShipmentDetail() {
             <span>
               {b.ref} · {b.warehouse}
             </span>
+            <CopyId id={b.fba_id} />
             <ModePill mode={b.dispatch_mode} cancelled={b.status === 'Cancelled'} />
             {(isInv || isWm || isFinance || isCeo(profile)) && <CopyInvoiceData shipments={[b]} />}
           </div>

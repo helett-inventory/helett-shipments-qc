@@ -13,6 +13,7 @@ import { invalidateAll } from '../lib/cache'
 import { RecordView } from '../components/RecordView'
 import { RecordSheet, draftFromInspection, failReason, type Draft, type RecordBundle } from '../components/RecordSheet'
 import type { BoxCheck, FnskuCheck, Inspection, Shipment, ShipmentLine } from '../types/db'
+import { CopyId } from '../components/CopyId'
 
 const BarcodeScanner = lazy(() => import('../components/BarcodeScanner'))
 
@@ -199,7 +200,7 @@ export function QCRecord() {
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight leading-tight break-words">{data.line.product_name}</h1>
             <p className="text-sm text-muted mt-1">
-              {data.insp.record_no} · <span className="font-mono">{data.ship.fba_id}</span>
+              {data.insp.record_no} · <span className="font-mono">{data.ship.fba_id}</span> <CopyId id={data.ship.fba_id} />
             </p>
           </div>
           <span className="flex gap-1.5 items-center flex-wrap justify-end">

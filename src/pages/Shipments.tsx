@@ -15,6 +15,8 @@ import { addDaysISO, fmtDate, fmtDateTime, fmtDayLong, todayISO } from '../lib/f
 import { G, Glyph, INK, BLUE, TEAL, AMBER, YELLOW, GREEN, DEEP_GREEN, RED, GREY } from '../components/statusIcons'
 import { Chip, ModePill, Tip, Empty, ErrorBox, HoldStamp, ListHead, Loading, Page, StatusStamp } from '../components/ui'
 import type { Dispatch, Shipment, ShipmentLine } from '../types/db'
+import { CopyId } from '../components/CopyId'
+import { ReceiveBar } from '../components/ReceiveBar'
 
 type Row = Shipment & {
   shipment_lines: ShipmentLine[]
@@ -395,11 +397,18 @@ export function Shipments() {
                                 lines={liveLines}
                               />
                             )}
+                            {!fin && s.status !== 'Cancelled' && s.dispatches.length > 0 && (
+                              <ReceiveBar
+                                got={liveLines.reduce((n, l) => n + (l.received_qty ?? 0), 0)}
+                                units={liveLines.reduce((n, l) => n + l.unit_qty, 0)}
+                                className="w-full max-lg:basis-full"
+                              />
+                            )}
                           </div>
                         </div>
 
                         <div className="flex flex-col gap-1.5 lg:contents">
-                          <div className={`font-mono font-normal break-all lg:col-start-3 lg:row-start-1 ${s.status === 'Cancelled' ? 'text-muted line-through' : ''}`}>{s.fba_id}</div>
+                          <div className={`font-mono font-normal break-all lg:col-start-3 lg:row-start-1 ${s.status === 'Cancelled' ? 'text-muted line-through' : ''}`}>{s.fba_id} <CopyId id={s.fba_id} /></div>
                           <div className="flex items-center gap-2 text-sm text-muted lg:text-ink lg:block lg:col-start-4 lg:row-start-1">
                             <span>{s.warehouse}</span>
                             {s.box_qty_total ? <span className="text-muted lg:block">{s.box_qty_total} {s.box_qty_total === 1 ? 'box' : 'boxes'}</span> : null}
