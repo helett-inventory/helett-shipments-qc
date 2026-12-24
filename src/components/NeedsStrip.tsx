@@ -9,6 +9,21 @@ import { ReceiveBar } from './ReceiveBar'
 // Most pressing first.
 const ORDER: NeedKind[] = ['invoice', 'hold', 'approve', 'labels', 'dispatch', 'recheck', 'qc', 'review', 'receive']
 
+// Quick filters in the panel. The last one picked is remembered on this device.
+const FILTERS: { id: string; label: string; kinds: NeedKind[] }[] = [
+  { id: 'dispatch', label: 'Ready to dispatch', kinds: ['dispatch'] },
+  { id: 'qc', label: 'QC to do', kinds: ['qc', 'recheck'] },
+  { id: 'receive', label: 'Receiving pending', kinds: ['receive'] }
+]
+const FILTER_KEY = 'helett.needs.filter'
+function savedFilter(): string {
+  try {
+    return localStorage.getItem(FILTER_KEY) ?? 'all'
+  } catch {
+    return 'all'
+  }
+}
+
 // Whole days from the dispatch date to today (positive = in the past).
 const daysSince = (iso: string) =>
   Math.round((Date.parse(todayISO() + 'T00:00:00Z') - Date.parse(iso.slice(0, 10) + 'T00:00:00Z')) / 86400000)
@@ -51,6 +66,15 @@ function When({ need }: { need: Need }) {
 // most pressing group first and the oldest item first inside each group. Picking one opens it and closes the panel.
 export function NotificationBell({ items, mobile = false }: { items: Need[]; mobile?: boolean }) {
   const [open, setOpen] = useState(false)
+  const [filter, setFilter] = useState(savedFilter)
+  const pickFilter = (id: string) => {
+    setFilter(id)
+    try {
+      localStorage.setItem(FILTER_KEY, id)
+    } catch {
+      /* private mode */
+    }
+  }
   const wrap = useRef<HTMLSpanElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<{ top: number; right: number } | null>(null) // where the desktop panel hangs: just under the bell
@@ -85,6 +109,10 @@ export function NotificationBell({ items, mobile = false }: { items: Need[]; mob
     kind: k,
     rows: items.filter((i) => i.kind === k).sort((x, y) => (x.date ?? '9999').localeCompare(y.date ?? '9999'))
   })).filter((g) => g.rows.length > 0)
+  // Only filters with something in them are offered, plus the remembered one so it can be seen and switched off.
+  const chips = FILTERS.map((f) => ({ ...f, n: items.filter((i) => f.kinds.includes(i.kind)).length })).filter((f) => f.n > 0 || f.id === filter)
+  const active = chips.find((f) => f.id === filter)
+  const shown = active ? groups.filter((g) => active.kinds.includes(g.kind)) : groups
   const size = mobile ? 'w-11 h-11 -mr-1' : 'w-11 h-11'
 
   return (
@@ -116,14 +144,34 @@ export function NotificationBell({ items, mobile = false }: { items: Need[]; mob
           }`}
           style={mobile || !at ? undefined : { top: at.top, right: at.right, maxHeight: `calc(100vh - ${at.top + 16}px)` }}
         >
-          <div className="sticky top-0 bg-surface px-5 h-14 flex items-center justify-between border-b border-line">
-            <h2 className="text-[17px] font-semibold">Waiting on you</h2>
-            <span className="text-sm text-muted">{items.length === 0 ? 'All clear' : `${items.length} to do`}</span>
+          <div className="sticky top-0 bg-surface border-b border-line">
+            <div className="px-5 h-14 flex items-center justify-between">
+              <h2 className="text-[17px] font-semibold">Waiting on you</h2>
+              <span className="text-sm text-muted">{items.length === 0 ? 'All clear' : `${items.length} to do`}</span>
+            </div>
+            {chips.length > 0 && (
+              <div className="px-5 pb-3 flex flex-wrap gap-2" role="group" aria-label="Filter">
+                {[{ id: 'all', label: 'All', n: items.length }, ...chips].map((f) => {
+                  const on = f.id === (active?.id ?? 'all')
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => pickFilter(f.id)}
+                      className={`h-9 px-3 rounded-full text-[13px] font-semibold ${on ? 'bg-ink text-white' : 'bg-[#f0f1f3] text-ink hover:bg-[#e6e8eb]'}`}
+                    >
+                      {f.label} <span className="tabular-nums opacity-70">{f.n}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
           </div>
-          {groups.length === 0 ? (
-            <p className="px-5 py-8 text-[15px] text-muted">Nothing is waiting on you right now.</p>
+          {shown.length === 0 ? (
+            <p className="px-5 py-8 text-[15px] text-muted">{active ? `Nothing under ${active.label} right now.` : 'Nothing is waiting on you right now.'}</p>
           ) : (
-            groups.map((g) => (
+            shown.map((g) => (
               <section key={g.kind} aria-label={NEED_LABEL[g.kind]}>
                 <h3 className="px-5 pt-4 pb-1.5 flex items-center gap-2 text-[15px] font-semibold">
                   {NEED_LABEL[g.kind]}
